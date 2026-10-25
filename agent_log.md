@@ -296,3 +296,40 @@ be registered there. Query now emits 149 keys vs 139.
 
 Cleared the 5 stale Location variant records so they rebuild locally; the 2 missing originals still
 need fetching from prod (targeted rsync, or just re-run the clone script now that it's fixed).
+
+## 2026-10-25 — Issue #102: structured search query language (plan)
+
+Decision (Jef): evaluate the query **client-side** with the scryfall-search engine. All plants are
+already rendered in the DOM; filtering by query replaces the server-side Ransack text search.
+
+Plan:
+1. `app/javascript/plant_search.js` (pinned in importmap): the scryfall engine (ES module) + plant
+   config. Keys: bare words (name, #uid, location), `n:`/`name:`, `l:`/`loc:`/`location:` (+`none`),
+   `r:`/`recipe:` (any of the plant's recipes, +`none`), `g:`/`group:`, `pot:`, `uid:`/`id:`,
+   `status:`/`is:` (`due`/`overdue`/`needs_water`, `scheduled`, `watered`, `snoozed`),
+   `order:`/`sort:` (watering|location|recipe — display mode, not a filter), `include:snoozed`.
+   `or`, parens, `-negation` all work. Snoozed plants hidden unless the query names them.
+2. Cards carry the searchable fields as data-* (`_plant_row`); the controller builds one record
+   per plant and hides cards by id across all three display containers.
+3. Location/recipe filter buttons, sort buttons, "Hide watered plants" and the snoozed link all
+   rewrite tokens in the search box; active state + counts are derived from the parsed query.
+4. URL: `?search=<string>` (replaceState). Server reads it only for the initial display mode/box.
+   Legacy `q[...]`/`locations[]`/`display`/`hide_scheduled` params are converted once on load.
+5. Saved searches = the query string. Migration folds `filter_params` into `query_term` and drops
+   the column.
+6. "Search syntax" help panel; `/` focuses the box. Node tests for the parser/config.
+
+### Outcome
+Built as planned. New: `app/javascript/plant_search.js` (engine + plant config, pinned),
+`app/models/plant_search_query.rb` (legacy-param conversion + server display mode),
+`plants/_search_help.html.erb` (+ en/es strings), `PlantsHelper#search_data_attributes`,
+migration `FoldSavedSearchFilterParamsIntoQuery` (rewrites legacy `filter_params` into
+`query_term`, drops the column). `location_filter_controller` rewritten around a single
+`_render` that derives the page from the query; `header_search_controller` deleted (no more
+server submits). Recipe buttons now cover every recipe a plant uses, matching `recipe:`.
+Behavior change: snoozed plants are always rendered but hidden unless the query names them.
+Quick-watering a card that then stops matching (e.g. under `is:due`) keeps it on screen.
+Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headless-Chrome
+fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
+New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
+`plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.

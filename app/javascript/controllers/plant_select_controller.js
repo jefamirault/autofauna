@@ -245,6 +245,9 @@ export default class extends Controller {
     this._appendInput(form, "authenticity_token", this.csrfValue)
     this.selected.forEach(id => this._appendInput(form, "plant_ids[]", id))
     Object.entries(params).forEach(([name, value]) => this._appendInput(form, name, value))
+    // Carry the index query through the redirect so the reloaded page keeps its filters.
+    const search = new URLSearchParams(window.location.search).get("search")
+    if (search) this._appendInput(form, "search", search)
 
     document.body.appendChild(form)
     form.requestSubmit()

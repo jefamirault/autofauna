@@ -572,9 +572,10 @@ body:has(main.plants.index)
     // Reserve space for the fixed hamburger button on the first row only
     @media (max-width: 600px)
       padding-left: var(--header-height)
+  // The search box holds the whole query (filters + view, #102), so it takes the full row —
+  // it's the only thing in .header-top-row.
   #headerSearch
-    flex: 1 1 16rem
-    max-width: var(--card-max-width)
+    flex: 1 1 100%
     margin: 0
     min-width: 0
   #headerRight

@@ -6,14 +6,13 @@ Hotwire + Importmap (no Node/Webpack). Controllers register conventionally.
 
 | Controller | Purpose |
 |---|---|
-| `location_filter_controller` | Plants index: client-side filtering (location/recipe), display-mode switching, pagination, and the counts line ("Showing N" / "Selected X out of N"). Runs as **two coordinating instances** — see gotcha below |
+| `location_filter_controller` | Plants index: applies the search query (`plant_search.js`, #102) — card visibility, display mode, filter-button state/counts, toggles, URL, save form — plus pagination and the counts line ("Showing N" / "Selected X out of N"). Every control just rewrites the query string. Runs as **two coordinating instances** — see gotcha below |
 | `filter_collapse_controller` | Plants index header: collapse/expand the search-options panel. Toggles `.expanded` on `.header-collapse-panel` + `aria-expanded` on the floating `.filter-collapse-btn`; CSS animates `grid-template-rows: 0fr↔1fr`. Default collapsed; auto-collapses when `<main>` scrolls, re-expands at top |
 | `collapsible_filters_controller` | Expand/collapse filter button rows (localStorage) |
 | `collapsible_group_controller` | Collapsible location/recipe groups (localStorage) |
 | `sidebar_controller` | Sidebar minimize/expand (hamburgerButton target), mobile auto-close, icon-rail mode, touch/swipe |
 | `dropdown_controller` | Header user dropdown menu |
 | `locale_popup_controller` | Sidebar locale switcher popup |
-| `header_search_controller` | Debounced auto-submit for search |
 | `card_fields_controller` | Plants index cog menu (⚙️): show/hide plant-card attribute lines + drag-reorder on an example preview card (pointer → mouse+touch). Enforces prefs on every card via one injected `<style>`; persists to localStorage (`plant-card-hidden-lines`, `plant-card-line-order`) |
 | `card_layout_controller` | Plants index toolbar (mobile-only, ≤600px): 1↔2 column toggle + photo-size toggle (1-col only). Stamps `plant-cols-2`/`plant-img-compact` on `<html>` (survives frame reloads; CSS scopes them to ≤600px); persists to localStorage (`plant-mobile-columns`, `plant-mobile-image`) |
 | `plant_select_controller` | Plants index multi-select: mode toggle, whole-card click-to-select (`cardClick`, skips the watering column), per-card checkbox reveal (inline `display`), selection keyed by plant id (synced across triple-rendered cards), select-all over filtered set, per-group select-all (`selectGroup`, buttons in location/recipe group headers), bulk water/archive/set-location/create-group/add-to-group via a dynamically-built POST form. Calls sibling `location-filter#updateResultsCount` (`_refreshCount`) |
@@ -34,8 +33,9 @@ Hotwire + Importmap (no Node/Webpack). Controllers register conventionally.
 - **Dual `location-filter` instances (plants index).** The **outer** sits on the header's
   `display:contents` wrapper (owns the search input, location/recipe filter buttons, saved-search
   form); the **inner** sits inside `turbo-frame#plants-results` (owns cards, groups, pagination,
-  the `.plants-toolbar` count targets). They coordinate via the `location-filter:apply` document
-  event (carries `locations`, `recipes`, `currentPage`, `displayMode`) and
+  the `.plants-toolbar` count targets). Any instance edits the query via `_setQuery` (writes the search
+  input, then dispatches the `location-filter:apply` document event, no detail); the inner one
+  re-derives the whole page from the input's value in `_render`. They also use
   `_crossTarget`/`_crossTargets` (which fall back to `document.querySelector`). Only the inner
   reconnects on frame reload; the outer persists. `updateResultsCount` runs only on the inner (the
   card owner); in `selection-mode` it renders "Selected X out of N" by reading the sibling

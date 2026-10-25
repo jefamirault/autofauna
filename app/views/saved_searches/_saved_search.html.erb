@@ -1,12 +1,9 @@
 <div class="saved-search-chip" id="<%= dom_id(saved_search) %>">
-  <% chip_url = saved_search.filter_params.present? ?
-      plants_path + saved_search.filter_params :
-      plants_path('q' => { 'name_or_location_name_cont' => saved_search.query_term }) %>
-  <%= link_to chip_url,
+  <%# The query string is the whole search (issue #102); the click applies it client-side. %>
+  <%= link_to plants_path(search: saved_search.query_term),
       class: "saved-search-link",
-      title: saved_search.name,
-      data: { turbo_frame: "plants-results", turbo_action: "advance",
-              action: "click->location-filter#loadSavedSearch",
+      title: saved_search.query_term,
+      data: { action: "click->location-filter#loadSavedSearch",
               query_term: saved_search.query_term.to_s } do %>
     ⭐ <%= saved_search.name %>
   <% end %>

@@ -1,7 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
+import * as PlantSearch from "plant_search"
 
 const PER_PAGE = 50
+const TYPING_DELAY = 120
 
+// Plants index search + filtering (issue #102). The header search box holds the whole query
+// (see app/javascript/plant_search.js); every control — location/recipe buttons, sort buttons,
+// "Hide watered plants", the snoozed link, saved searches — just rewrites that string, and the
+// page is re-derived from it. Everything is client-side: the server renders every active plant.
+//
+// Runs as two instances (see controllers/CLAUDE.md): the header one owns the search box and
+// buttons, the results-frame one owns the cards. Any instance edits the query via _setQuery,
+// which dispatches `location-filter:apply`; the card-owning instance renders the whole page.
 export default class extends Controller {
   static targets = [
     "filterButton", "recipeFilterButton", "buttonContainer", "recipeButtonContainer",
@@ -10,246 +20,294 @@ export default class extends Controller {
     "wateringGroup", "groupCount",
     "locationGroupsContainer", "recipeGroupsContainer", "wateringGroupsContainer",
     "paginationControls", "loadMoreBtn", "paginationInfo", "backToTop",
-    "saveSearchContainer", "filterParamsInput"
+    "saveSearchContainer", "dueOnlyToggle", "snoozedToggle"
   ]
   static values = {
     displayMode: String,
     countTemplate: String,
     selectedTemplate: String,
-    searchTerm: String,
     currentPage: { type: Number, default: 1 },
     showingTemplate: String,
     clearSearchLabel: { type: String, default: "Show All" }
   }
 
   connect() {
-    this.selectedLocations = new Set()
-    this.selectedRecipes = new Set()
-    this.updateSearchClearButton()
-    this.cleanUrl()
-    this.initFromUrl()
-    this.updateSaveFormVisibility()
-    const filterParamsInput = this._crossTarget('filterParamsInput')
-    if (filterParamsInput) filterParamsInput.value = window.location.search
-    this.paginateVisibleCards()
+    this.visibleCount = 0
+    if (!this._ownsCards()) return
 
-    // Re-apply counts and pagination after Turbo Stream replaces a plant card
+    // Re-apply after a Turbo Stream replaces a plant card. Plants already on screen stay on
+    // screen, so a card that stops matching (e.g. watered under is:due) still shows "Watered!".
     document.addEventListener("turbo:before-stream-render", this._handleStreamRender = (event) => {
       const originalRender = event.detail.render
       event.detail.render = (streamElement) => {
         originalRender(streamElement)
-        this.updateResultsCount()
-        if (this.displayModeValue === "watering") {
-          this.paginateVisibleCards()
-        }
+        this._render({ resetPage: false, keepVisible: true })
       }
     })
 
-    // Inner controller: receive filter/display state dispatched by the outer (header) controller
-    document.addEventListener('location-filter:apply', this._handleApply = (e) => {
-      if (!this.hasWateringGroupsContainerTarget && !this.hasLocationGroupsContainerTarget) return
-      this.selectedLocations = new Set(e.detail.locations)
-      this.selectedRecipes = new Set(e.detail.recipes)
-      if (e.detail.currentPage !== undefined) this.currentPageValue = e.detail.currentPage
-      if (e.detail.displayMode && e.detail.displayMode !== this.displayModeValue) {
-        // Display mode switched from the header — updateDisplayMode re-filters and recounts.
-        this.displayModeValue = e.detail.displayMode
-        this.updateDisplayMode()
-      } else {
-        this.filterPlants()
-        this.updateResultsCount()
-      }
-      if (this.displayModeValue === "watering") this.paginateVisibleCards()
-    })
+    document.addEventListener("location-filter:apply", this._handleApply = () => this._render())
 
-    // Inner controller: keep the header's counts and save form fresh after a frame reload
-    this.updateResultsCount()
-    this._syncSaveForm()
+    this._render()
   }
 
   disconnect() {
-    if (this._handleStreamRender) {
-      document.removeEventListener("turbo:before-stream-render", this._handleStreamRender)
-    }
-    if (this._handleApply) {
-      document.removeEventListener('location-filter:apply', this._handleApply)
-    }
+    clearTimeout(this._typingTimer)
+    if (this._handleStreamRender) document.removeEventListener("turbo:before-stream-render", this._handleStreamRender)
+    if (this._handleApply) document.removeEventListener("location-filter:apply", this._handleApply)
+  }
+
+  // ---- Actions: each one edits the query string ---------------------------------------------
+
+  search() {
+    clearTimeout(this._typingTimer)
+    this._typingTimer = setTimeout(() => this._dispatchApply(), TYPING_DELAY)
+  }
+
+  submit(event) {
+    event.preventDefault()
+    clearTimeout(this._typingTimer)
+    this._dispatchApply()
   }
 
   toggleFilter(event) {
-    const locationId = event.currentTarget.dataset.locationId
-    if (this.selectedLocations.has(locationId)) {
-      this.selectedLocations.delete(locationId)
-    } else {
-      this.selectedLocations.add(locationId)
-    }
-    this.applyFilter()
+    this._setQuery(PlantSearch.toggleFacet(this._query(), "location", event.currentTarget.dataset.locationName))
   }
 
+  toggleRecipeFilter(event) {
+    this._setQuery(PlantSearch.toggleFacet(this._query(), "recipe", event.currentTarget.dataset.recipeName))
+  }
+
+  // The 📍 line on a card: filter to just that location (or clear, if it already is).
   selectSingleLocation(event) {
-    const locationId = event.currentTarget.dataset.locationId
-    if (this.selectedLocations.size === 1 && this.selectedLocations.has(locationId)) {
-      this.selectedLocations.clear()
-    } else {
-      this.selectedLocations = new Set([locationId])
-    }
-    this.applyFilter()
+    this._setQuery(PlantSearch.selectOnly(this._query(), "location", event.currentTarget.dataset.locationName))
   }
 
-  applyFilter() {
-    this.updateButtonStates()
-    this.reorderButtons()
-    this.currentPageValue = 1
+  clearLocationFilter() {
+    this._setQuery(PlantSearch.clearFacet(this._query(), "location"))
+  }
+
+  clearRecipeFilter() {
+    this._setQuery(PlantSearch.clearFacet(this._query(), "recipe"))
+  }
+
+  switchDisplayMode(event) {
+    this._setQuery(PlantSearch.setDisplayMode(this._query(), event.currentTarget.dataset.mode))
+  }
+
+  toggleHideScheduled(event) {
+    this._setQuery(PlantSearch.setDueOnly(this._query(), event.currentTarget.checked))
+  }
+
+  toggleSnoozed() {
+    const query = this._query()
+    this._setQuery(PlantSearch.setSnoozedShown(query, !PlantSearch.snoozedShown(query)))
+  }
+
+  loadSavedSearch(event) {
+    event.preventDefault()
+    this._setQuery(event.currentTarget.dataset.queryTerm || "")
+  }
+
+  clearSearch(event) {
+    event.preventDefault()
+    this._setQuery("")
+  }
+
+  // "/" jumps to the search box (unless already typing somewhere).
+  focusSearch(event) {
+    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return
+    const el = event.target
+    if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return
+    const input = this._crossTarget("searchInput")
+    if (!input) return
+    event.preventDefault()
+    input.focus()
+    input.select()
+  }
+
+  loadMore() {
+    this.currentPageValue += 1
+    this.paginateVisibleCards()
+  }
+
+  scrollToTop() {
+    const main = document.querySelector("main")
+    if (main) main.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  // ---- Query plumbing ------------------------------------------------------------------------
+
+  _query() {
+    return this._crossTarget("searchInput")?.value || ""
+  }
+
+  _setQuery(query) {
+    const input = this._crossTarget("searchInput")
+    if (input) input.value = query
+    clearTimeout(this._typingTimer)
     this._dispatchApply()
-    this.syncFiltersToUrl()
-    this.updateSaveFormVisibility()
   }
 
   _dispatchApply() {
-    document.dispatchEvent(new CustomEvent('location-filter:apply', {
-      detail: {
-        locations: [...this.selectedLocations],
-        recipes: [...this.selectedRecipes],
-        currentPage: this.currentPageValue,
-        displayMode: this.displayModeValue
-      }
+    document.dispatchEvent(new CustomEvent("location-filter:apply"))
+  }
+
+  _ownsCards() {
+    return this.hasWateringGroupsContainerTarget
+  }
+
+  // One search record per plant. The watering container holds every plant exactly once.
+  _records() {
+    const list = (json) => { try { return JSON.parse(json || "[]") } catch { return [] } }
+    return Array.from(this.wateringGroupsContainerTarget.querySelectorAll(".plant-card[data-plant-id]")).map(card => ({
+      id: card.dataset.plantId,
+      name: card.dataset.name,
+      uid: card.dataset.uid,
+      location: card.dataset.locationName || "",
+      recipes: list(card.dataset.recipeNames),
+      groups: list(card.dataset.groups),
+      pot: card.dataset.pot || "",
+      status: card.dataset.status,
+      snoozed: card.dataset.snoozed === "true"
     }))
   }
 
-  // Keep the header save form's hidden query_term in sync with the current search
-  // (the form lives outside the results frame, so it isn't re-rendered on search).
-  _syncSaveForm() {
-    if (!this.hasWateringGroupsContainerTarget && !this.hasLocationGroupsContainerTarget) return
-    const queryInput = document.getElementById('saved_search_query_term')
-    if (queryInput) queryInput.value = this.searchTermValue || ""
+  // Derives the whole page from the query: which cards show, display mode, button states and
+  // counts, the toggles, the URL and the save-search form.
+  _render({ resetPage = true, keepVisible = false } = {}) {
+    if (!this._ownsCards()) return
+    const query = this._query()
+    const records = this._records()
+    const match = PlantSearch.matcher(PlantSearch.parse(query))
+
+    const visible = new Set(records.filter(match).map(p => p.id))
+    if (keepVisible && this._visible) this._visible.forEach(id => visible.add(id))
+    this._visible = visible
+    this.visibleCount = records.filter(p => visible.has(p.id)).length
+
+    if (resetPage) this.currentPageValue = 1
+    let mode = PlantSearch.displayMode(query)
+    if (mode === "recipe" && this.recipeGroupTargets.length === 0) mode = "watering"
+    this.displayModeValue = mode
+
+    this._applyVisibility()
+    this._updateContainers()
+    this._updateFilterButtons(query, records)
+    this._updateControls(query)
+    this._syncUrl(query)
+    this.updateResultsCount()
   }
 
-  updateButtonStates() {
-    this._crossTargets('filterButton').forEach(button => {
-      const locationId = button.dataset.locationId
-      if (this.selectedLocations.has(locationId)) {
-        button.classList.add("active")
-      } else {
-        button.classList.remove("active")
+  _applyVisibility() {
+    this.element.querySelectorAll(".plant-card[data-plant-id]").forEach(card => {
+      const shown = this._visible.has(card.dataset.plantId)
+      card.toggleAttribute("data-filter-hidden", !shown)
+      card.style.display = shown ? "" : "none"
+    })
+    ;[...this.locationGroupTargets, ...this.recipeGroupTargets].forEach(group => {
+      const any = group.querySelector(".plant-card:not([data-filter-hidden])")
+      group.style.display = any ? "" : "none"
+    })
+    this.paginateVisibleCards()
+  }
+
+  _updateContainers() {
+    const mode = this.displayModeValue
+    if (this.hasLocationGroupsContainerTarget) this.locationGroupsContainerTarget.style.display = mode === "location" ? "" : "none"
+    if (this.hasRecipeGroupsContainerTarget) this.recipeGroupsContainerTarget.style.display = mode === "recipe" ? "" : "none"
+    this.wateringGroupsContainerTarget.style.display = mode === "watering" ? "" : "none"
+    if (this.hasPaginationControlsTarget) this.paginationControlsTarget.style.display = mode === "watering" ? "" : "none"
+    document.querySelectorAll(".sort-row button[data-mode]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.mode === mode)
+    })
+  }
+
+  // Active state from the parsed query. Each button counts the plants it would match given the
+  // rest of the query (its own facet removed), so unselected buttons don't all read 0.
+  _updateFilterButtons(query, records) {
+    const facets = [
+      { facet: "location", buttons: this._crossTargets("filterButton"), container: this._crossTarget("buttonContainer"),
+        name: b => b.dataset.locationName, has: (p, name) => (p.location || "").toLowerCase() === name.toLowerCase() },
+      { facet: "recipe", buttons: this._crossTargets("recipeFilterButton"), container: this._crossTarget("recipeButtonContainer"),
+        name: b => b.dataset.recipeName,
+        has: (p, name) => (name ? p.recipes.some(r => r.toLowerCase() === name.toLowerCase()) : p.recipes.length === 0) }
+    ]
+    facets.forEach(({ facet, buttons, container, name, has }) => {
+      if (buttons.length === 0) return
+      const base = records.filter(PlantSearch.matcher(PlantSearch.parse(PlantSearch.clearFacet(query, facet))))
+      const before = buttons.map(b => b.classList.contains("active")).join()
+      buttons.forEach(button => {
+        const n = name(button) || ""
+        button.classList.toggle("active", PlantSearch.facetSelected(query, facet, n))
+        const countEl = button.querySelector("[data-filter-count]")
+        if (countEl) countEl.textContent = base.filter(p => has(p, n)).length
+      })
+      if (container && before !== buttons.map(b => b.classList.contains("active")).join()) {
+        this._reorderButtons(container, buttons)
       }
     })
   }
 
-  reorderButtons() {
-    const container = this._crossTarget('buttonContainer')
-    if (!container) return
-
-    const buttons = this._crossTargets('filterButton').slice()
-
-    buttons.sort((a, b) => {
-      const aActive = this.selectedLocations.has(a.dataset.locationId) ? 0 : 1
-      const bActive = this.selectedLocations.has(b.dataset.locationId) ? 0 : 1
-      if (aActive !== bActive) return aActive - bActive
-      return parseInt(b.dataset.locationCount) - parseInt(a.dataset.locationCount)
+  // Active buttons first, then by (unfiltered) plant count.
+  _reorderButtons(container, buttons) {
+    const count = b => parseInt(b.dataset.locationCount || b.dataset.recipeCount || "0")
+    const sorted = buttons.slice().sort((a, b) => {
+      const aActive = a.classList.contains("active") ? 0 : 1
+      const bActive = b.classList.contains("active") ? 0 : 1
+      return aActive - bActive || count(b) - count(a)
     })
-
-    this.animateReorder(container, buttons)
+    this.animateReorder(container, sorted)
   }
 
-  filterPlants() {
-    const showAllLocations = this.selectedLocations.size === 0
-    const showAllRecipes = this.selectedRecipes.size === 0
+  _updateControls(query) {
+    const hasQuery = query.trim().length > 0
 
-    if (this.displayModeValue === "location") {
-      this.locationGroupTargets.forEach(group => {
-        const locationId = group.dataset.locationId
-        const locationMatch = showAllLocations || this.selectedLocations.has(locationId)
+    const clearBtn = this._crossTarget("clearSearchBtn")
+    if (clearBtn) clearBtn.style.display = hasQuery ? "" : "none"
 
-        if (locationMatch) {
-          const cards = group.querySelectorAll(".plant-card[data-recipe-id]")
-          let visibleCount = 0
+    const dueToggle = this._crossTarget("dueOnlyToggle")
+    if (dueToggle) dueToggle.checked = PlantSearch.dueOnly(query)
 
-          cards.forEach(card => {
-            const recipeId = card.dataset.recipeId
-            const recipeMatch = showAllRecipes || this.selectedRecipes.has(recipeId)
-            card.removeAttribute("data-filter-hidden")
-            card.style.display = recipeMatch ? "" : "none"
-            if (!recipeMatch) card.setAttribute("data-filter-hidden", "true")
-            if (recipeMatch) visibleCount++
-          })
-
-          group.style.display = visibleCount > 0 ? "" : "none"
-        } else {
-          group.style.display = "none"
-          group.querySelectorAll(".plant-card").forEach(card => {
-            card.setAttribute("data-filter-hidden", "true")
-            card.style.display = "none"
-          })
-        }
-      })
-    } else if (this.displayModeValue === "recipe") {
-      this.recipeGroupTargets.forEach(group => {
-        const recipeId = group.dataset.recipeId
-        const recipeMatch = showAllRecipes || this.selectedRecipes.has(recipeId)
-
-        if (recipeMatch) {
-          const cards = group.querySelectorAll(".plant-card[data-location-id]")
-          let visibleCount = 0
-
-          cards.forEach(card => {
-            const locationId = card.dataset.locationId
-            const locationMatch = showAllLocations || this.selectedLocations.has(locationId)
-            card.removeAttribute("data-filter-hidden")
-            card.style.display = locationMatch ? "" : "none"
-            if (!locationMatch) card.setAttribute("data-filter-hidden", "true")
-            if (locationMatch) visibleCount++
-          })
-
-          group.style.display = visibleCount > 0 ? "" : "none"
-        } else {
-          group.style.display = "none"
-          group.querySelectorAll(".plant-card").forEach(card => {
-            card.setAttribute("data-filter-hidden", "true")
-            card.style.display = "none"
-          })
-        }
-      })
-    } else {
-      // Watering mode - use data-filter-hidden, then paginate
-      const cards = this.element.querySelectorAll('[data-location-filter-target="wateringGroup"] .plant-card[data-location-id]')
-      cards.forEach(card => {
-        const locationId = card.dataset.locationId
-        const recipeId = card.dataset.recipeId
-        const locationMatch = showAllLocations || this.selectedLocations.has(locationId)
-        const recipeMatch = showAllRecipes || this.selectedRecipes.has(recipeId)
-        card.removeAttribute("data-filter-hidden")
-        if (!locationMatch || !recipeMatch) {
-          card.setAttribute("data-filter-hidden", "true")
-        }
-      })
-      this.paginateVisibleCards()
+    const snoozed = this._crossTarget("snoozedToggle")
+    if (snoozed) {
+      snoozed.textContent = PlantSearch.snoozedShown(query) ? snoozed.dataset.hideLabel : snoozed.dataset.showLabel
     }
+
+    // A saved search is just the query string.
+    const queryInput = document.getElementById("saved_search_query_term")
+    if (queryInput) queryInput.value = query
+    const saveContainer = this._crossTarget("saveSearchContainer")
+    if (saveContainer) saveContainer.style.display = hasQuery ? "" : "none"
   }
+
+  // ?search=<query> is the shareable state; legacy params are dropped once converted.
+  _syncUrl(query) {
+    const url = new URL(window.location.href)
+    ;["q[name_or_location_name_cont]", "locations[]", "recipes[]", "display", "hide_scheduled", "show_snoozed"]
+      .forEach(key => url.searchParams.delete(key))
+    if (query.trim()) url.searchParams.set("search", query.trim())
+    else url.searchParams.delete("search")
+    if (url.href !== window.location.href) window.history.replaceState({}, "", url.toString())
+  }
+
+  // ---- Pagination, counts ------------------------------------------------------------------
 
   // Load-more reveal: currentPage counts how many batches of PER_PAGE are shown.
   paginateVisibleCards() {
     if (this.displayModeValue !== "watering") return
     if (!this.hasWateringGroupsContainerTarget) return
 
-    const allCards = Array.from(
-      this.wateringGroupsContainerTarget.querySelectorAll('.plant-card[data-location-id]')
-    )
-
-    // Collect cards not hidden by filters
+    const allCards = Array.from(this.wateringGroupsContainerTarget.querySelectorAll(".plant-card[data-plant-id]"))
     const visibleCards = allCards.filter(card => !card.hasAttribute("data-filter-hidden"))
     const total = visibleCards.length
 
     const totalPages = Math.max(1, Math.ceil(total / PER_PAGE))
     if (this.currentPageValue > totalPages) this.currentPageValue = totalPages
-
     const shown = Math.min(this.currentPageValue * PER_PAGE, total)
 
     visibleCards.forEach((card, index) => {
       card.style.display = index < shown ? "" : "none"
     })
-
-    // Ensure filter-hidden cards stay hidden
-    allCards.filter(card => card.hasAttribute("data-filter-hidden")).forEach(card => card.style.display = "none")
 
     this.renderPaginationControls(total, shown)
     this.updateBackToTop()
@@ -271,57 +329,19 @@ export default class extends Controller {
     }
   }
 
-  loadMore() {
-    this.currentPageValue += 1
-    this.paginateVisibleCards()
-  }
-
-  scrollToTop() {
-    const main = document.querySelector('main')
-    if (main) main.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   // Show "Back to Top" only when the results actually overflow the scroll container.
   updateBackToTop() {
     if (!this.hasBackToTopTarget) return
-    const main = document.querySelector('main')
+    const main = document.querySelector("main")
     const scrollable = main && main.scrollHeight > main.clientHeight + 50
     this.backToTopTarget.style.display = scrollable ? "" : "none"
   }
 
+  // Also called by plant-select whenever the selection changes.
   updateResultsCount() {
-    // Only the instance that owns the plant cards computes counts.
-    if (!this.hasWateringGroupsContainerTarget && !this.hasLocationGroupsContainerTarget && !this.hasRecipeGroupsContainerTarget) return
-    const totalCountEl = this._crossTarget('totalCount')
-    if (!totalCountEl) return
-    const showAllLocations = this.selectedLocations.size === 0
-    const showAllRecipes = this.selectedRecipes.size === 0
-
-    // Only count cards in the currently visible display mode container
-    let container
-    if (this.displayModeValue === "location" && this.hasLocationGroupsContainerTarget) {
-      container = this.locationGroupsContainerTarget
-    } else if (this.displayModeValue === "recipe" && this.hasRecipeGroupsContainerTarget) {
-      container = this.recipeGroupsContainerTarget
-    } else if (this.hasWateringGroupsContainerTarget) {
-      container = this.wateringGroupsContainerTarget
-    } else {
-      container = this.element
-    }
-    const cards = container.querySelectorAll(".plant-card[data-location-id]")
-
-    let total = 0
-    cards.forEach(card => {
-      let visible
-      if (this.displayModeValue === "watering") {
-        visible = !card.hasAttribute("data-filter-hidden")
-      } else {
-        const locationMatch = showAllLocations || this.selectedLocations.has(card.dataset.locationId)
-        const recipeMatch = showAllRecipes || this.selectedRecipes.has(card.dataset.recipeId)
-        visible = locationMatch && recipeMatch
-      }
-      if (visible) total++
-    })
+    if (!this._ownsCards() || !this.hasTotalCountTarget) return
+    const totalCountEl = this.totalCountTarget
+    const total = this.visibleCount
 
     // Multi-select mode: "Selected X out of N plants" (no Show All link).
     const selectController = this.application.getControllerForElementAndIdentifier(this.element, "plant-select")
@@ -334,12 +354,9 @@ export default class extends Controller {
       return
     }
 
-    // Normal: "Showing N Plants" with a "Show All" link when filtered/searched.
+    // Normal: "Showing N Plants" with a "Show All" link when there's a query.
     totalCountEl.textContent = this.countTemplateValue.replace("__TOTAL__", total)
-    const hasActiveFilters = !showAllLocations || !showAllRecipes
-    const hideScheduled = new URLSearchParams(window.location.search).get("hide_scheduled") === "true"
-    const shouldShowClear = hasActiveFilters || !!this.searchTermValue || this.displayModeValue !== "watering" || hideScheduled
-    if (shouldShowClear) {
+    if (this._query().trim()) {
       const link = document.createElement("a")
       link.href = "#"
       link.textContent = this.clearSearchLabelValue
@@ -352,51 +369,14 @@ export default class extends Controller {
     this.updateBackToTop()
   }
 
-  toggleRecipeFilter(event) {
-    const recipeId = event.currentTarget.dataset.recipeId
-    if (this.selectedRecipes.has(recipeId)) {
-      this.selectedRecipes.delete(recipeId)
-    } else {
-      this.selectedRecipes.add(recipeId)
-    }
-    this.applyRecipeFilter()
-  }
-
-  applyRecipeFilter() {
-    this.updateRecipeButtonStates()
-    this.reorderRecipeButtons()
-    this.currentPageValue = 1
-    this._dispatchApply()
-    this.syncFiltersToUrl()
-    this.updateSaveFormVisibility()
-  }
-
-  updateRecipeButtonStates() {
-    this._crossTargets('recipeFilterButton').forEach(button => {
-      const recipeId = button.dataset.recipeId
-      if (this.selectedRecipes.has(recipeId)) {
-        button.classList.add("active")
-      } else {
-        button.classList.remove("active")
-      }
+  updateGroupCounts() {
+    this.groupCountTargets.forEach(countTarget => {
+      const group = countTarget.closest('[data-location-filter-target="locationGroup"], [data-location-filter-target="recipeGroup"]')
+      if (group) countTarget.textContent = group.querySelectorAll(".plant-card:not([data-filter-hidden])").length
     })
   }
 
-  reorderRecipeButtons() {
-    const container = this._crossTarget('recipeButtonContainer')
-    if (!container) return
-
-    const buttons = this._crossTargets('recipeFilterButton').slice()
-
-    buttons.sort((a, b) => {
-      const aActive = this.selectedRecipes.has(a.dataset.recipeId) ? 0 : 1
-      const bActive = this.selectedRecipes.has(b.dataset.recipeId) ? 0 : 1
-      if (aActive !== bActive) return aActive - bActive
-      return parseInt(b.dataset.recipeCount) - parseInt(a.dataset.recipeCount)
-    })
-
-    this.animateReorder(container, buttons)
-  }
+  // ---- Helpers -----------------------------------------------------------------------------
 
   // Returns target from this controller instance, falling back to a document-wide lookup.
   // Used for cross-instance communication between the outer (header) and inner (turbo-frame) controllers.
@@ -418,7 +398,7 @@ export default class extends Controller {
     })
 
     // Move buttons to sorted order (preserve .filter-actions at end)
-    const actions = container.querySelector('.filter-actions')
+    const actions = container.querySelector(".filter-actions")
     sortedButtons.forEach(btn => container.insertBefore(btn, actions))
 
     // FLIP: capture final positions and animate
@@ -430,265 +410,14 @@ export default class extends Controller {
 
       if (dx === 0 && dy === 0) return
 
-      btn.style.transition = 'none'
+      btn.style.transition = "none"
       btn.style.transform = `translate(${dx}px, ${dy}px)`
       btn.offsetHeight // force reflow
-      btn.style.transition = 'transform 0.12s ease'
-      btn.style.transform = ''
-      btn.addEventListener('transitionend', () => {
-        btn.style.transition = ''
+      btn.style.transition = "transform 0.12s ease"
+      btn.style.transform = ""
+      btn.addEventListener("transitionend", () => {
+        btn.style.transition = ""
       }, { once: true })
     })
-  }
-
-  // Display mode switching (client-side, preserves filters)
-  switchDisplayMode(event) {
-    const newMode = event.currentTarget.dataset.mode
-    if (newMode === this.displayModeValue) return
-
-    this.displayModeValue = newMode
-
-    // Update URL without page reload
-    const url = new URL(window.location.href)
-    url.searchParams.set('display', newMode)
-    window.history.pushState({}, '', url.toString())
-
-    // Update button active states
-    this.element.querySelectorAll('.sort-row button[data-mode]').forEach(btn => {
-      if (btn.dataset.mode === newMode) {
-        btn.classList.add('active')
-      } else {
-        btn.classList.remove('active')
-      }
-    })
-
-    this.currentPageValue = 1
-    // The sort row lives in the header; the plant cards live in the results frame.
-    // Dispatch so the inner controller switches containers, re-filters, and recounts.
-    this._dispatchApply()
-    this.updateDisplayMode()
-    this.updateSaveFormVisibility()
-    const filterParamsInput = this._crossTarget('filterParamsInput')
-    if (filterParamsInput) filterParamsInput.value = url.search
-    this.updateSearchClearButton()
-  }
-
-  updateDisplayMode() {
-    // Show/hide appropriate containers based on display mode
-    if (this.hasLocationGroupsContainerTarget) {
-      this.locationGroupsContainerTarget.style.display = this.displayModeValue === "location" ? "" : "none"
-    }
-
-    if (this.hasRecipeGroupsContainerTarget) {
-      this.recipeGroupsContainerTarget.style.display = this.displayModeValue === "recipe" ? "" : "none"
-    }
-
-    if (this.hasWateringGroupsContainerTarget) {
-      this.wateringGroupsContainerTarget.style.display = this.displayModeValue === "watering" ? "" : "none"
-    }
-
-    // Show/hide pagination (only in watering mode)
-    if (this.hasPaginationControlsTarget) {
-      this.paginationControlsTarget.style.display = this.displayModeValue === "watering" ? "" : "none"
-    }
-
-    // Re-apply filters after mode switch
-    this.filterPlants()
-    this.updateResultsCount()
-  }
-
-  clearSearch(event) {
-    event.preventDefault()
-    // Clear filter URL params so _injectFilterParams doesn't carry them forward
-    const url = new URL(window.location.href)
-    url.searchParams.delete("locations[]")
-    url.searchParams.delete("recipes[]")
-    url.searchParams.delete("hide_scheduled")
-    window.history.replaceState({}, "", url.toString())
-
-    this._resetInstantly()
-
-    const form = this.hasSearchInputTarget
-      ? this.searchInputTarget.closest("form")
-      : document.querySelector('#headerSearch form')
-    if (form) form.requestSubmit()
-  }
-
-  _resetInstantly() {
-    // Clear filter selection state
-    this.selectedLocations.clear()
-    this.selectedRecipes.clear()
-
-    // Deactivate all filter buttons (works across both controller instances)
-    document.querySelectorAll('[data-location-filter-target="filterButton"]').forEach(b => b.classList.remove("active"))
-    document.querySelectorAll('[data-location-filter-target="recipeFilterButton"]').forEach(b => b.classList.remove("active"))
-
-    // Reset hide-scheduled switch
-    this._syncHideScheduledSwitch(false)
-
-    // Clear search input
-    const searchInput = this.hasSearchInputTarget
-      ? this.searchInputTarget
-      : document.querySelector('[data-location-filter-target="searchInput"]')
-    if (searchInput) searchInput.value = ""
-
-    // Hide ✕ clear button
-    const clearBtn = this.hasClearSearchBtnTarget
-      ? this.clearSearchBtnTarget
-      : document.querySelector('[data-location-filter-target="clearSearchBtn"]')
-    if (clearBtn) clearBtn.style.display = "none"
-
-    // Remove "Clear Search" text link
-    const totalCount = this.hasTotalCountTarget
-      ? this.totalCountTarget
-      : document.querySelector('[data-location-filter-target="totalCount"]')
-    if (totalCount) {
-      const link = totalCount.querySelector("a")
-      if (link) {
-        if (link.previousSibling?.nodeType === Node.TEXT_NODE) link.previousSibling.remove()
-        link.remove()
-      }
-    }
-
-    // Mark frame as loading so CSS can show a loading indicator
-    const frame = document.querySelector('turbo-frame#plants-results')
-    if (frame) frame.setAttribute('aria-busy', 'true')
-  }
-
-  toggleHideScheduled(event) {
-    const checkbox = event.currentTarget
-    // The checkbox lives outside the search form (linked via form=""), so use its
-    // associated form rather than the nearest ancestor.
-    const form = checkbox.form || checkbox.closest('form')
-    if (form) form.requestSubmit()
-  }
-
-  _syncHideScheduledSwitch(isActive) {
-    const checkbox = document.querySelector('input[name="hide_scheduled"]')
-    if (checkbox) checkbox.checked = isActive
-  }
-
-  loadSavedSearch(event) {
-    const queryTerm = event.currentTarget.dataset.queryTerm || ""
-    if (this.hasSearchInputTarget) {
-      this.searchInputTarget.value = queryTerm
-      this.updateSearchClearButton()
-    } else {
-      const searchInput = document.querySelector('[data-location-filter-target="searchInput"]')
-      const clearBtn = document.querySelector('[data-location-filter-target="clearSearchBtn"]')
-      if (searchInput) {
-        searchInput.value = queryTerm
-        if (clearBtn) clearBtn.style.display = queryTerm.length > 0 ? "" : "none"
-      }
-    }
-
-    // Sync hide-scheduled switch from the saved search's URL
-    const href = event.currentTarget.getAttribute('href') || ""
-    const savedParams = new URLSearchParams(href.includes('?') ? href.split('?')[1] : '')
-    this._syncHideScheduledSwitch(savedParams.get('hide_scheduled') === 'true')
-  }
-
-  updateSearchClearButton() {
-    const clearBtn = this.hasClearSearchBtnTarget
-      ? this.clearSearchBtnTarget
-      : document.querySelector('[data-location-filter-target="clearSearchBtn"]')
-    if (!clearBtn) return
-    const searchInput = this.hasSearchInputTarget
-      ? this.searchInputTarget
-      : document.querySelector('[data-location-filter-target="searchInput"]')
-    const hasText = (searchInput?.value?.trim()?.length ?? 0) > 0
-    const params = new URLSearchParams(window.location.search)
-    const hasFilters = params.has("locations[]") || params.has("recipes[]")
-    const nonDefaultDisplay = params.get("display") && params.get("display") !== "watering"
-    const hideScheduledActive = params.get("hide_scheduled") === "true"
-    clearBtn.style.display = (hasText || hasFilters || nonDefaultDisplay || hideScheduledActive) ? "" : "none"
-  }
-
-  // Update group counts for location and recipe groups
-  updateGroupCounts() {
-    if (!this.hasGroupCountTarget) return
-
-    this.groupCountTargets.forEach(countTarget => {
-      const group = countTarget.closest('[data-location-filter-target="locationGroup"], [data-location-filter-target="recipeGroup"]')
-      if (!group) return
-
-      const visibleCards = group.querySelectorAll('.plant-card[style*="display: none"]')
-      const totalCards = group.querySelectorAll('.plant-card')
-      const visibleCount = totalCards.length - visibleCards.length
-
-      countTarget.textContent = visibleCount
-    })
-  }
-
-  clearLocationFilter() {
-    this.selectedLocations.clear()
-    this.updateButtonStates()
-    this.currentPageValue = 1
-    this._dispatchApply()
-    this.syncFiltersToUrl()
-    this.updateSaveFormVisibility()
-  }
-
-  clearRecipeFilter() {
-    this.selectedRecipes.clear()
-    this.updateRecipeButtonStates()
-    this.currentPageValue = 1
-    this._dispatchApply()
-    this.syncFiltersToUrl()
-    this.updateSaveFormVisibility()
-  }
-
-  updateSaveFormVisibility() {
-    const saveSearchContainer = this._crossTarget('saveSearchContainer')
-    if (!saveSearchContainer) return
-    const hideScheduledActive = new URLSearchParams(window.location.search).get('hide_scheduled') === 'true'
-    const hasActiveState =
-      this.selectedLocations.size > 0 ||
-      this.selectedRecipes.size > 0 ||
-      this.displayModeValue !== "watering" ||
-      this.searchTermValue.length > 0 ||
-      hideScheduledActive
-    saveSearchContainer.style.display = hasActiveState ? "" : "none"
-  }
-
-  cleanUrl() {
-    const url = new URL(window.location.href)
-    const key = "q[name_or_location_name_cont]"
-    if (url.searchParams.has(key) && url.searchParams.get(key) === "") {
-      url.searchParams.delete(key)
-      window.history.replaceState({}, "", url.toString())
-    }
-  }
-
-  initFromUrl() {
-    const params = new URLSearchParams(window.location.search)
-    const locationIds = params.getAll("locations[]")
-    const recipeIds = params.getAll("recipes[]")
-
-    if (locationIds.length === 0 && recipeIds.length === 0) return
-
-    locationIds.forEach(id => this.selectedLocations.add(id))
-    recipeIds.forEach(id => this.selectedRecipes.add(id))
-
-    this.updateButtonStates()
-    this.updateRecipeButtonStates()
-    this.reorderButtons()
-    this.reorderRecipeButtons()
-    this.filterPlants()
-    this.updateResultsCount()
-    this.updateSaveFormVisibility()
-    this.updateSearchClearButton()
-  }
-
-  syncFiltersToUrl() {
-    const url = new URL(window.location.href)
-    url.searchParams.delete("locations[]")
-    url.searchParams.delete("recipes[]")
-    this.selectedLocations.forEach(id => url.searchParams.append("locations[]", id))
-    this.selectedRecipes.forEach(id => url.searchParams.append("recipes[]", id))
-    window.history.replaceState({}, "", url.toString())
-    const filterParamsInput = this._crossTarget('filterParamsInput')
-    if (filterParamsInput) filterParamsInput.value = url.search
-    this.updateSearchClearButton()
   }
 }

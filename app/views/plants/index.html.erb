@@ -1,30 +1,34 @@
 <% content_for :title, 'Plants' %>
 
 <% content_for :header_extra do %>
-  <% search_term = params.dig('q', 'name_or_location_name_cont') %>
+  <%# The search box holds the whole query (issue #102); every control below edits it. %>
   <div data-controller="location-filter filter-collapse"
        data-location-filter-display-mode-value="<%= @display_mode %>"
-       data-location-filter-search-term-value="<%= search_term || '' %>"
+       data-action="keydown@document->location-filter#focusSearch"
        style="display: contents">
     <div class="header-top-row">
-      <div id="headerSearch" data-controller="header-search">
-        <%= search_form_for @q, html: { id: "plantSearchForm", data: { turbo_frame: "plants-results" } } do |f| %>
+      <div id="headerSearch">
+        <%= form_with url: plants_path, method: :get, id: "plantSearchForm",
+                      data: { action: "submit->location-filter#submit" } do %>
           <div class="search-input-wrapper">
             <span class="search-icon">
               <%= image_tag 'search_icon_256.png', alt: 'Search', class: 'search-icon-img' %>
             </span>
-            <%= f.search_field :name_or_location_name_cont,
-                placeholder: t('plants.index.search_plants'),
+            <%= search_field_tag :search, @search,
+                placeholder: t('plants.index.search_placeholder'),
                 autofocus: !mobile_device?,
+                autocomplete: "off",
+                spellcheck: false,
+                aria: { label: t('plants.index.search_plants') },
                 data: {
-                  action: "input->header-search#search input->location-filter#updateSearchClearButton",
+                  action: "input->location-filter#search",
                   location_filter_target: "searchInput"
                 } %>
             <button type="button"
                     class="search-clear-btn"
                     data-location-filter-target="clearSearchBtn"
                     data-action="click->location-filter#clearSearch"
-                    style="display: none;">
+                    <% if @search.blank? %>style="display: none;"<% end %>>
               ✕
             </button>
           </div>
@@ -44,7 +48,7 @@
             <%= render 'saved_searches/saved_search', saved_search: ss %>
           <% end %>
         </div>
-        <%= render 'saved_searches/save_form', query_term: search_term, hidden: !search_term.present? %>
+        <%= render 'saved_searches/save_form', query_term: @search, hidden: @search.blank? %>
       </div>
 
       <% if @location_filters.size > 1 || @recipe_filters.any? %>
@@ -63,11 +67,10 @@
                             class="display-toggle-btn"
                             style="--filter-color: <%= filter[:color] %>;"
                             data-location-filter-target="filterButton"
-                            data-location-id="<%= filter[:id]&.to_s || 'none' %>"
+                            data-location-name="<%= filter[:name] %>"
                             data-location-count="<%= filter[:count] %>"
-                            data-location-color="<%= filter[:color] %>"
                             data-action="click->location-filter#toggleFilter">
-                      <%= filter[:name] %>
+                      <%= filter[:name] || t('plants.index.no_location') %> (<span data-filter-count><%= filter[:count] %></span>)
                     </button>
                   <% end %>
                 </div>
@@ -108,11 +111,10 @@
                             class="display-toggle-btn"
                             style="--filter-color: <%= filter[:color] %>;"
                             data-location-filter-target="recipeFilterButton"
-                            data-recipe-id="<%= filter[:id]&.to_s || 'none' %>"
+                            data-recipe-name="<%= filter[:name] %>"
                             data-recipe-count="<%= filter[:count] %>"
-                            data-recipe-color="<%= filter[:color] %>"
                             data-action="click->location-filter#toggleRecipeFilter">
-                      <% if filter[:id].present? %><%= fertilizer_icon(color: filter[:color], title: filter[:name]) %> <% end %><%= filter[:name] %>
+                      <% if filter[:id].present? %><%= fertilizer_icon(color: filter[:color], title: filter[:name]) %> <% end %><%= filter[:name] || t('plants.index.no_recipe') %> (<span data-filter-count><%= filter[:count] %></span>)
                     </button>
                   <% end %>
                 </div>
@@ -175,10 +177,7 @@
         <% end %>
         <label class="hide-scheduled-switch">
           <input type="checkbox"
-                 name="hide_scheduled"
-                 value="true"
-                 form="plantSearchForm"
-                 <%= 'checked' if @hide_scheduled %>
+                 data-location-filter-target="dueOnlyToggle"
                  data-action="change->location-filter#toggleHideScheduled">
           <span class="hide-scheduled-label"><%= t('.hide_watered_label') %></span>
         </label>
@@ -316,16 +315,14 @@
      data-location-filter-display-mode-value="<%= @display_mode %>"
      data-location-filter-count-template-value="<%= t('.showing_count', total: '__TOTAL__') %>"
      data-location-filter-selected-template-value="<%= t('.selected_count', selected: '__SELECTED__', total: '__TOTAL__') %>"
-     data-location-filter-search-term-value="<%= params.dig('q', 'name_or_location_name_cont') || '' %>"
      data-location-filter-current-page-value="1"
      data-location-filter-showing-template-value="<%= t('.showing_info', shown: '__SHOWN__', total: '__TOTAL__') %>"
      data-location-filter-clear-search-label-value="<%= t('.show_all') %>">
 
-<% search_term = params.dig('q', 'name_or_location_name_cont') %>
-<% filters_active = search_term.present? || params[:locations].present? || params[:recipes].present? || params[:hide_scheduled] == 'true' || (params[:display].present? && params[:display] != 'watering') %>
 <div class="plants-toolbar">
   <div class="plants-count-headers" data-location-filter-target="resultsCount">
-    <h1 data-location-filter-target="totalCount"><%= t('.showing_count', total: @plants.size) %><% if filters_active %> - <%= link_to t('.show_all'), "#", data: { action: "click->location-filter#clearSearch" } %><% end %></h1>
+    <%# Filled in client-side once the query has been applied. %>
+    <h1 data-location-filter-target="totalCount"><%= t('.showing_count', total: @plants.size) %></h1>
   </div>
   <% if can_edit? %>
     <div class="select-row">
@@ -378,6 +375,8 @@
     </button>
   </div>
 </div>
+
+<%= render 'search_help' %>
 
 <!-- Location Groups (always rendered, visibility controlled by JavaScript) -->
 <div data-location-filter-target="locationGroupsContainer" style="display: <%= @display_mode == 'location' ? '' : 'none' %>;">
@@ -557,14 +556,14 @@
   <div class="plantButton">
     <%= link_to "🌱 #{t '.new_plant'}", new_plant_path, data: { turbo_frame: "_top" } %>
   </div>
-  <% snoozed_count = @snoozed_count || current_project.plants.where(archived: false).where("snoozed_until > ?", Time.current).count %>
-  <% if snoozed_count > 0 && !@show_snoozed %>
+  <%# Toggles include:snoozed in the query; the label is swapped client-side. %>
+  <% if @snoozed_count > 0 %>
     <div class="snoozed-toggle">
-      <%= link_to "😴 Show #{snoozed_count} snoozed plant#{'s' if snoozed_count != 1}", plants_path(show_snoozed: true), data: { turbo_frame: "plants-results" }, class: "snoozed-toggle-link" %>
-    </div>
-  <% elsif @show_snoozed %>
-    <div class="snoozed-toggle">
-      <%= link_to "Hide snoozed plants", plants_path, data: { turbo_frame: "plants-results" }, class: "snoozed-toggle-link" %>
+      <a href="#" class="snoozed-toggle-link"
+         data-location-filter-target="snoozedToggle"
+         data-action="click->location-filter#toggleSnoozed:prevent"
+         data-show-label="😴 <%= t('.show_snoozed', count: @snoozed_count) %>"
+         data-hide-label="<%= t('.hide_snoozed') %>">😴 <%= t('.show_snoozed', count: @snoozed_count) %></a>
     </div>
   <% end %>
 </div>

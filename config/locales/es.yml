@@ -52,6 +52,24 @@ es:
     create_success: "El proyecto fue creado exitosamente."
     update_success: "El proyecto se actualizó exitosamente."
   plants:
+    search_help:
+      title: "Sintaxis de búsqueda"
+      words: "El nombre, #número o ubicación contiene cada palabra"
+      phrase: "Frase exacta"
+      negate: "Excluye lo que coincida con un término o (grupo)"
+      or: "Cualquiera de los lados; los paréntesis agrupan"
+      name: "Solo el nombre"
+      number: "Número de planta (también <, >, <=, >=)"
+      location: "La ubicación contiene; = para el nombre exacto, none para sin ubicación"
+      recipe: "Cualquier receta de la planta; = para el nombre exacto, none para sin receta"
+      group: "Grupo de plantas; none para sin grupo"
+      pot: "Contenedor"
+      due: "Pasada su ventana de riego (también is:overdue)"
+      status: "Dentro del calendario / regada hoy / pospuesta"
+      has: "El campo tiene valor"
+      include_snoozed: "Muestra también las plantas pospuestas (ocultas salvo que la búsqueda las nombre)"
+      order: "Vista: watering, location o recipe"
+      notes_html: "No distingue mayúsculas. Una planta sin valor nunca coincide con un término, así que <code>-loc:dormitorio</code> conserva las plantas sin ubicación. Los botones de filtro, orden e interruptores solo editan la búsqueda, así que una búsqueda guardada lo conserva todo. Pulsa <kbd>/</kbd> para ir al cuadro de búsqueda."
     index:
       plants: 'Plantas'
       search_plants: "Buscar plantas"
@@ -104,6 +122,11 @@ es:
       recipe_label: "Receta"
       location_label: "Ubicación"
       showing_info: "Mostrando %{shown} de %{total}"
+      search_placeholder: "Buscar… (prueba loc:dormitorio is:due)"
+      show_snoozed:
+        one: "Mostrar 1 planta pospuesta"
+        other: "Mostrar %{count} plantas pospuestas"
+      hide_snoozed: "Ocultar plantas pospuestas"
       load_more: "Cargar más..."
       back_to_top: "Volver arriba"
       toggle_filters: "Mostrar/ocultar filtros"

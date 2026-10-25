@@ -1,0 +1,31 @@
+<%# Query language reference (issue #102). Keep in sync with the keys in
+    app/javascript/plant_search.js — every key it accepts is listed here. %>
+<% rows = [
+  ['pothos', t('.words')],
+  ['"golden pothos"', t('.phrase')],
+  ['-pothos  -(a or b)', t('.negate')],
+  ['jade or basil  (a or b) c', t('.or')],
+  ['n:pothos  name:', t('.name')],
+  ['#90  uid:90  uid>100', t('.number')],
+  ['loc:bed  loc=bedroom  loc:none  l:  location:', t('.location')],
+  (['recipe:cactus  recipe:none  r:', t('.recipe')] if feature_enabled?(:use_fertilizers)),
+  ['g:herbs  g:none  group:', t('.group')],
+  ['pot:terracotta  container:', t('.pot')],
+  ['is:due  status:due', t('.due')],
+  ['is:scheduled  is:watered  is:snoozed', t('.status')],
+  ['has:location  has:recipe  has:group  has:pot', t('.has')],
+  ['include:snoozed', t('.include_snoozed')],
+  ['order:location  sort:', t('.order')]
+].compact %>
+<details class="search-help">
+  <summary><%= t('.title') %></summary>
+  <table>
+    <% rows.each do |example, meaning| %>
+      <tr>
+        <td><% example.split('  ').each do |ex| %><code><%= ex %></code> <% end %></td>
+        <td><%= meaning %></td>
+      </tr>
+    <% end %>
+  </table>
+  <p><%= t('.notes_html') %></p>
+</details>

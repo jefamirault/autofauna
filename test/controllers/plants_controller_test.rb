@@ -12,6 +12,29 @@ class PlantsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "index puts the query in the search box and picks the display mode" do
+    get plants_url(search: "pothos order:location")
+    assert_response :success
+    assert_select "input[name=search][value=?]", "pothos order:location"
+    assert_select "[data-location-filter-display-mode-value=location]"
+  end
+
+  test "index converts legacy filter params into a query" do
+    get plants_url(locations: [locations(:two).id], display: "location", hide_scheduled: "true")
+    assert_response :success
+    assert_select "input[name=search][value=?]", "loc=bedroom is:due order:location"
+  end
+
+  test "index cards carry search data" do
+    get plants_url
+    assert_select ".plant-card[data-plant-id=?][data-name=?]", @plant.id.to_s, @plant.name
+  end
+
+  test "bulk_archive keeps the search in the redirect" do
+    post bulk_archive_plants_path, params: { plant_ids: [@plant.id], search: "is:due" }
+    assert_redirected_to plants_path(search: "is:due")
+  end
+
   test "should get new" do
     get new_plant_url
     assert_response :success

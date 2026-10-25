@@ -1728,3 +1728,39 @@ turbo-frame#plants-results[aria-busy]
     border-radius: 4px
     border: 1px solid $lightblue
     font-family: inherit
+
+// Query language reference under the counts toolbar (plants/_search_help, issue #102)
+.search-help
+  margin: 0 0.75rem 0.75rem
+  font-size: 0.9rem
+  color: #444
+  summary
+    cursor: pointer
+    color: $blue
+    opacity: .8
+    width: fit-content
+    &:hover
+      opacity: 1
+  table
+    margin-top: 0.5rem
+    border-collapse: collapse
+    max-width: 52rem
+  td
+    padding: 0.25rem 0.75rem 0.25rem 0
+    vertical-align: top
+    border-top: 1px solid rgba(0, 0, 0, 0.06)
+    &:first-child
+      white-space: nowrap
+  code, kbd
+    font-size: 0.85em
+    background: $lightblue
+    color: $blue
+    padding: 0.05rem 0.3rem
+    border-radius: 3px
+  p
+    max-width: 52rem
+    margin: 0.5rem 0 0
+    line-height: 1.4
+  @media (max-width: 600px)
+    td:first-child
+      white-space: normal

@@ -49,74 +49,33 @@ class PlantsController < ApplicationController
   end
 
   # GET /plants or /plants.json
+  # Renders every active plant; the `search` query string (issue #102) is evaluated client-side
+  # by location_filter_controller, so filtering never round-trips to the server.
   def index
-    default_search_params = {
-      archived_eq: false,
-      project_id_eq: current_project.id
-    }
-    if params['q'].nil?
-      params['q'] = default_search_params
-    else
-      params['q'].merge! project_id_eq: current_project.id
-      params['q'].merge! archived_eq: false
-    end
-    @q = current_project.plants.ransack(params['q'])
+    @search = PlantSearchQuery.from_params(params, current_project)
+    @plants = current_project.plants.where(archived: false)
+                             .order(:date_max_watering, :date_min_watering)
+                             .includes(:location, :recipe, :plant_recipes, :recipes, :plant_groups,
+                                       last_watering: [:recipe_batch, :recipe_source])
 
-    @q.sorts = ['date_max_watering asc', 'date_min_watering asc'] if @q.sorts.empty?
-    @show_snoozed = params[:show_snoozed] == 'true'
-    @hide_scheduled = params[:hide_scheduled] == 'true'
-    plants_scope = @q.result(distinct: true)
-    plants_scope = plants_scope.where("snoozed_until IS NULL OR snoozed_until <= ?", Time.current) unless @show_snoozed
-    plants_scope = plants_scope.where("date_max_watering IS NOT NULL AND date_max_watering <= ?", Date.today) if @hide_scheduled
-    @plants = plants_scope.includes(:location, :recipe, :plant_recipes, :recipes, last_watering: [:recipe_batch, :recipe_source])
+    # Location filter buttons, by plant count (descending). Counts are recomputed client-side
+    # against the current query; these are the unfiltered starting values.
+    @location_filters = @plants.group_by(&:location).map { |loc, plants|
+      { name: loc&.name, id: loc&.id, count: plants.size, color: loc&.hex_color || '#999999' }
+    }.sort_by { |f| [f[:id] ? 0 : 1, -f[:count], f[:name].to_s.downcase] }
 
-    # Build location filter buttons with colors, sorted by count (descending)
-    location_counts = @plants.where.not(location_id: nil).reorder(nil).group(:location_id).count
-    no_location_count = @plants.where(location_id: nil).count
-    locations_with_plants = Location.where(id: location_counts.keys).order(Arel.sql("LOWER(name)"))
-
-    @location_filters = locations_with_plants.map { |loc|
-      {
-        name: "#{loc.name} (#{location_counts[loc.id]})",
-        id: loc.id,
-        count: location_counts[loc.id],
-        color: loc.hex_color
-      }
-    }.sort_by { |f| -f[:count] }
-
-    @location_filters << {
-      name: "#{I18n.t('plants.index.no_location')} (#{no_location_count})",
-      id: nil,
-      count: no_location_count,
-      color: '#999999'
-    } if no_location_count > 0
-
-    # Build recipe filter buttons with colors, sorted by count (descending)
+    # Recipe filter buttons cover every recipe a plant uses (recipe: matches any of them).
     if feature_enabled?(:use_fertilizers)
-      recipe_counts = @plants.where.not(recipe_id: nil).reorder(nil).group(:recipe_id).count
-      no_recipe_count = @plants.where(recipe_id: nil).count
-      recipes_with_plants = Recipe.where(id: recipe_counts.keys).order(:name)
-
-      @recipe_filters = recipes_with_plants.map { |recipe|
-        {
-          name: "#{recipe.name} (#{recipe_counts[recipe.id]})",
-          id: recipe.id,
-          count: recipe_counts[recipe.id],
-          color: recipe.hex_color
-        }
-      }.sort_by { |f| -f[:count] }
-
-      @recipe_filters << {
-        name: "#{I18n.t('plants.index.no_recipe')} (#{no_recipe_count})",
-        id: nil,
-        count: no_recipe_count,
-        color: '#999999'
-      } if no_recipe_count > 0
+      recipe_counts = @plants.flat_map(&:recipes).tally
+      @recipe_filters = recipe_counts.map { |recipe, count|
+        { name: recipe.name, id: recipe.id, count: count, color: recipe.hex_color }
+      }.sort_by { |f| [-f[:count], f[:name].to_s.downcase] }
+      no_recipe_count = @plants.count { |p| p.recipes.empty? }
+      @recipe_filters << { name: nil, id: nil, count: no_recipe_count, color: '#999999' } if no_recipe_count > 0
     else
       @recipe_filters = []
     end
 
-    @needs_watering_count = plants_scope.where("date_max_watering IS NOT NULL AND date_max_watering <= ?", Date.today).count
     @snoozed_count = current_project.plants.where(archived: false)
                                     .where("snoozed_until > ?", Time.current).count
 
@@ -126,7 +85,7 @@ class PlantsController < ApplicationController
     @all_locations = current_project.locations.order(Arel.sql("LOWER(name)"))
     @all_groups = current_project.plant_groups.order(Arel.sql("LOWER(name)"))
 
-    @display_mode = params[:display] || "watering"
+    @display_mode = PlantSearchQuery.display_mode(@search)
     @display_mode = "watering" if @display_mode == "recipe" && !feature_enabled?(:use_fertilizers)
 
     # Always build location groups (needed for client-side display mode switching)
@@ -400,6 +359,6 @@ class PlantsController < ApplicationController
 
     # Carry search/filter context through bulk redirects so the reloaded index keeps state.
     def forward_params
-      params.permit(:display, :hide_scheduled, :show_snoozed, locations: [], recipes: [], q: {}).to_h
+      params.permit(:search).to_h
     end
 end

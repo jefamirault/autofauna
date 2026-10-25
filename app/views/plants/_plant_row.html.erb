@@ -2,7 +2,7 @@
 <% just_watered ||= nil %>
 <% watered_today = just_watered || plant.date_last_watering == Time.zone.now.to_date %>
 <% urgency = watered_today ? :normal : plant.watering_urgency %>
-<div id="<%= dom_id plant %>" class="plant-card <%= urgency %><%= ' snoozed' if !archive && plant.snoozed? %>" data-location-id="<%= plant.location_id&.to_s || 'none' %>" data-recipe-id="<%= plant.recipe_id&.to_s || 'none' %>" data-needs-watering="<%= urgency == :needs_water %>" data-watering-status="<%= urgency == :needs_water ? 'needs_water' : 'scheduled' %>" <%= 'data-controller=inline-watering' unless archive %> <%= 'data-action="click->plant-select#cardClick"'.html_safe unless archive %>>
+<div id="<%= dom_id plant %>" class="plant-card <%= urgency %><%= ' snoozed' if !archive && plant.snoozed? %>" data-location-id="<%= plant.location_id&.to_s || 'none' %>" data-recipe-id="<%= plant.recipe_id&.to_s || 'none' %>" <%= search_data_attributes(plant, urgency) unless archive %> <%= 'data-controller=inline-watering' unless archive %> <%= 'data-action="click->plant-select#cardClick"'.html_safe unless archive %>>
   <% unless archive %>
     <label class="plant-card-select" data-plant-select-target="checkboxWrap" style="display: none;">
       <input type="checkbox" value="<%= plant.id %>"
@@ -44,13 +44,13 @@
       <% if plant.location.present? %>
         <a href="#" class="plant-card-location"
            data-action="click->location-filter#selectSingleLocation:prevent"
-           data-location-id="<%= plant.location.id %>">
+           data-location-name="<%= plant.location.name %>">
           <span class="mi">📍</span><span class="mv"><%= plant.location.name %></span>
         </a>
       <% else %>
         <a href="#" class="plant-card-location"
            data-action="click->location-filter#selectSingleLocation:prevent"
-           data-location-id="none">
+           data-location-name="">
           <span class="mi">📍</span><span class="mv">–</span>
         </a>
       <% end %>

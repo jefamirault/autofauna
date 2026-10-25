@@ -52,6 +52,24 @@ en:
     create_success: "Project was successfully created."
     update_success: "Project was successfully updated."
   plants:
+    search_help:
+      title: "Search syntax"
+      words: "Name, #number or location contains every word"
+      phrase: "Exact phrase"
+      negate: "Leave out anything matching a term or (group)"
+      or: "Either side; parentheses group, plain words bind tighter"
+      name: "Name only"
+      number: "Plant number (also <, >, <=, >=)"
+      location: "Location contains; = for the exact name, none for unplaced"
+      recipe: "Any of the plant's recipes; = for the exact name, none for no recipe"
+      group: "Plant group; none for ungrouped"
+      pot: "Container"
+      due: "Past its watering window (also is:overdue)"
+      status: "Within schedule / watered today / snoozed"
+      has: "The field is filled in"
+      include_snoozed: "Also show snoozed plants (hidden unless the query names them)"
+      order: "View: watering, location or recipe"
+      notes_html: "Case doesn't matter. A plant with no value never matches a term, so <code>-loc:bedroom</code> keeps unplaced plants. The filter buttons, sort buttons and switches just edit the query, so a saved search keeps all of it. Press <kbd>/</kbd> to jump to the search box."
     index:
       plants: 'Plants'
       search_plants: "Search Plants"
@@ -103,6 +121,11 @@ en:
       recipe_label: "Recipe"
       location_label: "Location"
       showing_info: "Showing %{shown} of %{total}"
+      search_placeholder: "Search… (try loc:bedroom is:due)"
+      show_snoozed:
+        one: "Show 1 snoozed plant"
+        other: "Show %{count} snoozed plants"
+      hide_snoozed: "Hide snoozed plants"
       load_more: "Load More..."
       back_to_top: "Back to Top"
       toggle_filters: "Toggle filters"

@@ -18,12 +18,42 @@ groups / bulk watering, and the many Turbo/Rails gotchas that live here.
   mode is visible at a time (CSS `display: none`). All three share the same `dom_id`. Turbo
   Stream actions must therefore use `replace_all` (CSS selector via `targets:`), not `replace`
   (single id via `target:`), or only the first DOM instance updates.
-- **Filters:** Status (Overdue / Needs Water / Scheduled), Recipe, Location — client-side, AND
-  logic, toggleable visibility.
+- **Query language (#102):** the header search box holds the whole search — text, filters,
+  view — as one Scryfall-style string, evaluated **client-side** (see "Search query" below).
+  The server renders every non-archived plant (snoozed included) and never filters.
 - **Pagination:** client-side, fixed 50 per page; a "Load More..." button reveals the next 50
   without hiding earlier cards (watering mode only). A "Back to Top" button below the results
   (all display modes) appears when `<main>` overflows and smooth-scrolls it to 0.
-- **Search:** debounced auto-submit via the header search bar, with a clear button.
+- **Search:** filters as you type (no server round trip), with a clear button; `/` focuses it.
+
+## Search query (`app/javascript/plant_search.js`)
+
+The search string is the **source of truth**; `?search=<query>` in the URL (replaceState) and a
+saved search's `query_term` are just that string. Keys: bare words (name / `#uid` / location),
+`n:`, `loc:`/`l:`/`location:` (`=` exact, `none`), `recipe:`/`r:` (any of the plant's
+`recipes`, not just the primary), `g:`/`group:`, `pot:`, `uid:` (comparisons), `is:`/`has:`/
+`status:` flags (`due`, `scheduled`, `watered`, `snoozed`, `has:location`…), `order:`/`sort:`
+(display mode), `include:snoozed`; plus `-negation`, `or`, `( )`. The reference table is
+`plants/_search_help.html.erb` — **keep it in sync with the keys**.
+
+- **UI controls only edit the string.** Location/recipe buttons toggle a top-level
+  `(loc=a or loc=b)` clause (`toggleFacet`); sort buttons set `order:`; "Hide watered plants" ⇄
+  `is:due`; the snoozed link ⇄ `include:snoozed`; the card 📍 line ⇄ `selectOnly`. Button
+  active state is *derived* from the parsed query, so a typed `loc:bed` lights up "Bedroom".
+  Clauses joined by `or` or negated aren't touched by the buttons.
+- **Snoozed plants are hidden unless the query names them** (`is:snoozed` / `include:snoozed`).
+- **Button counts** = plants the button would match given the rest of the query (its own facet
+  removed); button *order* uses the static server counts so it doesn't jump while typing.
+- **Search records** come from `data-*` on each card (`PlantsHelper#search_data_attributes`);
+  a new searchable field needs an attribute there + a key in `plant_search.js` + a help row.
+- **Quick water under a filter:** after a Turbo Stream card replace, already-visible plants stay
+  visible (`keepVisible`) even if they no longer match (e.g. `is:due`), so "Watered!" shows.
+- **Legacy URLs** (`q[name_or_location_name_cont]`, `locations[]`, `recipes[]`, `display`,
+  `hide_scheduled`, `show_snoozed`) are converted server-side by `PlantSearchQuery.from_params`;
+  the server also reads `order:` from the string (`PlantSearchQuery.display_mode`) for the
+  first render. Bulk actions carry `search` through their redirect.
+- Engine tests are plain Node (no JS test runner in the app):
+  `node test/javascript/plant_search_test.mjs`.
 
 ## Plant cards (`_plant_row.html.erb`)
 

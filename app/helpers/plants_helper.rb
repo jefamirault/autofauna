@@ -75,4 +75,20 @@ module PlantsHelper
 
     format("--window-start: %.1f%%; --window-end: %.1f%%; --fill: %.1f%%", window_start, window_end, fill)
   end
+
+  # The fields the plants index query language searches (app/javascript/plant_search.js);
+  # location_filter_controller builds one search record per plant from these.
+  def search_data_attributes(plant, urgency)
+    tag.attributes(data: {
+      plant_id: plant.id,
+      name: plant.name,
+      uid: plant.uid,
+      location_name: plant.location&.name,
+      recipe_names: plant.recipes.map(&:name),
+      groups: plant.plant_groups.map(&:name),
+      pot: plant.pot,
+      status: urgency,
+      snoozed: plant.snoozed?
+    })
+  end
 end
