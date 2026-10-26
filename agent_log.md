@@ -333,3 +333,17 @@ Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headl
 fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
 New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
 `plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.
+
+## 2026-10-25 — #124 Plants index: user-chosen cards per row, detail scaled to card size
+
+Desktop column picker (Auto / 1–6) in the plants toolbar, next to "Select"; mobile keeps its
+1/2 toggle. `card_layout_controller` generalized: `useCols` stores `plant-desktop-columns` and
+stamps `html[data-plant-cols]` (removed for Auto). SASS: the old ≥1200px grid-card block became
+the `+grid-cards($cols)` mixin (photo track `min(--card-h × 3/4, 45%)` so narrow fixed-column
+cards keep a text column) and a new `+compact-cards($cols)` mixin for 4+ columns — # chip over
+the photo + water button only, solid amber button when due. Rules scoped to `#plants-results`;
+archive wrapped in `.plants-archive` with its own automatic grid. Behavior change: Auto at
+≥1900px (4 cols) now uses compact tiles too, per the issue's "4 or more columns" rule. Cog menu
+gets a one-line note about the compact tier; photo link carries the plant name as `title`.
+Verified via sassc compile + headless screenshots of a static harness (Auto, 2, 3@900px, 4, 6);
+not yet checked in the running app.

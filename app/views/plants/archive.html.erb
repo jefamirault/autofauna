@@ -16,8 +16,10 @@
     - <%= link_to t('clear_search'), plants_archive_path %>
   <% end %>
 </div>
-<div class="plant-cards">
-  <% @plants.each do |plant| %>
-    <%= render 'plant_row', plant: plant, archive: true %>
-  <% end %>
+<div class="plants-archive">
+  <div class="plant-cards">
+    <% @plants.each do |plant| %>
+      <%= render 'plant_row', plant: plant, archive: true %>
+    <% end %>
+  </div>
 </div>

@@ -96,11 +96,12 @@ h1
       font-size: 1rem
       padding: 0.5rem 1.25rem
 
-// Mobile layout toggles (column count + photo size). Hidden above 600px —
-// the ≤600px block reveals them. State classes land on <html> (plant-cols-2 /
-// plant-img-compact) via card_layout_controller.
+// Card layout toggles (card_layout_controller). Above 600px: the desktop
+// column picker (Auto/1–6 → html[data-plant-cols]). At ≤600px the mobile
+// column count + photo size toggles replace it (classes plant-cols-2 /
+// plant-img-compact on <html>).
 .card-layout-toggles
-  display: none
+  display: inline-flex
   align-items: center
   gap: 0.4rem
   margin-left: auto
@@ -134,6 +135,19 @@ h1
 .img-size-btn
   border-radius: 999px
   background: $lightblue
+
+.mobile-layout-toggles
+  display: none
+  align-items: center
+  gap: 0.4rem
+
+// Text segments (Auto / 1–6) instead of icons
+.desktop-cols-toggle .layout-seg-btn
+  min-width: 2.1rem
+  padding: 0.45rem 0.6rem
+  font-size: 0.85rem
+  font-weight: 600
+  line-height: 1
 
 // Cog menu (card fields) — floats in the header's bottom-right corner on the
 // plants index, straddling the bottom edge like the filter-collapse handle.
@@ -263,6 +277,12 @@ h1
     .card-fields-list
       border-left: 1px solid $lightgreen
       padding: 0.3rem 0 0.45rem
+      .card-fields-note
+        margin: 0.4rem 1rem 0.2rem
+        max-width: 14rem
+        font-size: 0.75rem
+        line-height: 1.35
+        color: #6b7a76
       .card-fields-heading
         padding: 0.5rem 1rem 0.55rem
         margin-bottom: 0.2rem
@@ -1295,22 +1315,30 @@ a.plant-card-location:hover .mv
   display: inline
 
 // Cards use single-column attributes, so they're narrow enough to pack more
-// side by side: two columns at medium widths, three on wide screens, four on
-// very wide screens. Grid-mode cards restructure into an internal grid —
-// photo spans the full card height on the left (a tall portrait plate) while
-// the text column stacks name/details over a bottom water-button row:
+// side by side. Column count is automatic by viewport width (2 at ≥1200px, 3
+// at ≥1550px, 4 at ≥1900px) unless the toolbar column picker
+// (card_layout_controller) stamps html[data-plant-cols="1".."6"]; the absent
+// attribute means auto. Scoped to #plants-results so the archive page keeps
+// the automatic layout.
+//
+// Multi-column cards restructure into an internal grid — photo spans the full
+// card height on the left (a tall portrait plate) while the text column stacks
+// name/details over a bottom water-button row:
 //   [select] [photo] [ body    ]
 //   [select] [photo] [ water   ]
-@media (min-width: 1200px)
+=grid-cards($cols)
   .plant-cards
     display: grid
-    grid-template-columns: repeat(2, 1fr)
-  // Photo track = min-height × 3/4, so a portrait 4:3 image fills the full
-  // card height (object-fit: contain letterboxes other ratios)
+    grid-template-columns: repeat($cols, minmax(0, 1fr))
+  // Photo track = card height × 3/4, so a portrait 4:3 image fills the full
+  // card height (object-fit: contain letterboxes other ratios). Capped at 45%
+  // of the card so narrow cards (e.g. 3 columns on a small laptop) keep a
+  // text column.
   .plant-card
-    min-height: 19rem
+    --card-h: 19rem
+    min-height: var(--card-h)
     display: grid
-    grid-template-columns: auto 14.25rem minmax(0, 1fr)
+    grid-template-columns: auto unquote("min(calc(var(--card-h) * 3 / 4), 45%)") minmax(0, 1fr)
     grid-template-rows: minmax(0, 1fr) auto
   .plant-card-select
     grid-row: 1 / -1
@@ -1352,19 +1380,93 @@ a.plant-card-location:hover .mv
     margin-top: 0
     margin-left: 0.9rem
 
-@media (min-width: 1550px)
-  .plant-cards
-    grid-template-columns: repeat(3, 1fr)
-
-@media (min-width: 1900px)
-  .plant-cards
-    grid-template-columns: repeat(4, 1fr)
-  // Four-up: slightly shorter cards (photo track stays min-height × 3/4) so
-  // the text column keeps room at ~400px card widths
+// Four or more columns (#124): a glanceable tile for watering rounds — only
+// the accession chip (overlaid on the photo), the photo, and the water button,
+// whose fill says whether the plant is due. The name lives on in the photo
+// link's title tooltip. Card-fields (⚙️) preferences still apply, but every
+// detail line is hidden at this size anyway.
+=compact-cards($cols)
+  +grid-cards($cols)
   .plant-card
-    min-height: 17.5rem
-    grid-template-columns: auto 13.125rem minmax(0, 1fr)
+    position: relative
+    min-height: 0
+    display: flex
+    flex-direction: column
+  .plant-card-graphic-col
+    flex: 0 0 auto
+  .plant-card-graphic
+    aspect-ratio: 3 / 4
+  .plant-card-body
+    display: contents
+  .plant-card-details,
+  .plant-card-common-name
+    display: none
+  .plant-card-name
+    position: absolute
+    top: 0.45rem
+    left: 0.55rem
+    margin: 0
+    z-index: 1
+  .plant-card-accession
+    margin-right: 0
+    background: color-mix(in srgb, var(--hue) 9%, rgba(255, 255, 255, 0.92))
+  // Selection checkbox floats over the photo's top-right corner
+  .plant-card-select
+    position: absolute
+    top: 0.35rem
+    right: 0.35rem
+    z-index: 1
+    padding: 0.25rem
+    border-radius: 6px
+    background: rgba(255, 255, 255, 0.85)
+  .plant-card-water-wrap
+    margin-top: auto
+  // The whole watered row already links to the edit page; drop the label so
+  // "Watered!" fits on narrow tiles
+  .plant-card-edit-watering
+    display: none
+  // Due plants get a solid amber button; not-yet-due ones stay quiet
+  .plant-card.needs_water .water-icon-link
+    background: var(--hue)
+    color: white
+    &:hover
+      background: color-mix(in srgb, var(--hue) 85%, black)
+    .plant-card-water-helper
+      color: white
+  .plant-card.scheduled .water-icon-link
+    color: color-mix(in srgb, var(--hue-ink) 55%, #888)
+    background: transparent
 
+// Automatic columns
+@media (min-width: 1200px)
+  html:not([data-plant-cols]) #plants-results
+    +grid-cards(2)
+@media (min-width: 1550px)
+  html:not([data-plant-cols]) #plants-results .plant-cards
+    grid-template-columns: repeat(3, minmax(0, 1fr))
+@media (min-width: 1900px)
+  html:not([data-plant-cols]) #plants-results
+    +compact-cards(4)
+
+// User-chosen columns (desktop/tablet only; ≤600px has its own 1/2 toggle)
+@media (min-width: 601px)
+  @each $n in 2, 3
+    html[data-plant-cols="#{$n}"] #plants-results
+      +grid-cards($n)
+  @each $n in 4, 5, 6
+    html[data-plant-cols="#{$n}"] #plants-results
+      +compact-cards($n)
+
+// Archive page: automatic 2/3/4 grid, never compact (no water button)
+@media (min-width: 1200px)
+  .plants-archive
+    +grid-cards(2)
+@media (min-width: 1550px)
+  .plants-archive .plant-cards
+    grid-template-columns: repeat(3, minmax(0, 1fr))
+@media (min-width: 1900px)
+  .plants-archive .plant-cards
+    grid-template-columns: repeat(4, minmax(0, 1fr))
 @media (max-width: 768px)
   .plant-card-meta
     font-size: 0.85em
@@ -1378,7 +1480,9 @@ a.plant-card-location:hover .mv
   .mobile-only
     display: inline
 
-  .card-layout-toggles
+  .desktop-cols-toggle
+    display: none
+  .mobile-layout-toggles
     display: inline-flex
 
   // Narrow viewports: stack the card into four full-width rows —

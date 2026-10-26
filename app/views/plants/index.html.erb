@@ -286,6 +286,7 @@
                    data-card-fields-target="checkbox" data-action="change->card-fields#change">
           </label>
         <% end %>
+        <p class="card-fields-note"><%= t('.fields_compact_note') %></p>
         </div>
       </div>
     </div>
@@ -334,8 +335,22 @@
       </button>
     </div>
   <% end %>
-  <%# Mobile-only layout toggles (CSS hides them >600px): column count + photo size %>
+  <%# Layout toggles: desktop column picker (>600px) / mobile column count + photo size (≤600px) %>
   <div class="card-layout-toggles" data-controller="card-layout">
+    <div class="layout-seg desktop-cols-toggle" role="group" aria-label="<%= t('.layout_columns_label') %>">
+      <% ['auto', 1, 2, 3, 4, 5, 6].each do |cols| %>
+        <% label = cols == 'auto' ? t('.layout_cols_auto_title') : t('.layout_cols_n', count: cols) %>
+        <button type="button" class="layout-seg-btn"
+                data-card-layout-target="colsBtn"
+                data-card-layout-cols-param="<%= cols %>"
+                data-action="click->card-layout#useCols"
+                aria-pressed="<%= cols == 'auto' %>"
+                title="<%= label %>" aria-label="<%= label %>">
+          <%= cols == 'auto' ? t('.layout_cols_auto') : cols %>
+        </button>
+      <% end %>
+    </div>
+    <div class="mobile-layout-toggles">
     <div class="layout-seg" role="group" aria-label="<%= t('.layout_columns_label') %>">
       <button type="button" class="layout-seg-btn"
               data-card-layout-target="oneColBtn"
@@ -373,6 +388,7 @@
         <path d="M3 12l3.6-3.6 2.4 2.4 2.6-2.6 2.7 2.7" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
+    </div>
   </div>
 </div>
 
