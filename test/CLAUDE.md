@@ -1,12 +1,13 @@
 # Testing (Minitest + Capybara)
 
 ```bash
-cd /home/jef/autofauna && bin/rails test          # all tests
+cd /home/jef/projects/autofauna && bin/rails test          # all tests
 bin/rails test test/models                         # models only
 bin/rails test:system                              # system tests (browser)
 ```
 
-> Never run `bin/rails` yourself — instruct the user to run it and report back.
+> You may run `bin/rails test` yourself. Other `bin/rails` commands (migrations, console, etc.):
+> instruct the user to run them and report back.
 
 ## Environment prerequisites
 

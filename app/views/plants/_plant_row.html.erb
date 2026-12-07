@@ -12,7 +12,7 @@
     </label>
   <% end %>
   <div class="plant-card-graphic-col">
-    <%= link_to plant_path(plant.id), class: "plant-card-graphic", data: { turbo_frame: "_top" } do %>
+    <%= link_to plant_path(plant.id), class: "plant-card-graphic", title: plant.name, data: { turbo_frame: "_top" } do %>
       <%= image_tag plant.display_graphic || "plant_graphics/placeholder.png", alt: "" %>
     <% end %>
   </div>
