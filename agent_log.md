@@ -333,3 +333,12 @@ Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headl
 fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
 New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
 `plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.
+
+## 2026-12-07 — Issue #129: 42 missing Spanish locale keys (a11y-l10n)
+
+Flatten-and-diff of `en.yml`/`es.yml` found 42 en-only keys (`plants.index` card-fields menu +
+`needs_water`, `plants.bulk` toolbar/flash messages, `plant_groups` default name + selection
+flashes). Added Latin-American-neutral translations to `es.yml` in en.yml order; interpolation
+variables match on every shared key. Now no en-only keys. Left alone: es-only `plants.index.overdue`
+/`needs_water_today` (unused) and `date.*` (Spanish date formats). PR #128 adds en-only
+`plants.index.fields_compact_note`, still needing Spanish. `bin/rails test`: 439 runs, green.
