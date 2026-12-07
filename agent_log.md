@@ -333,3 +333,13 @@ Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headl
 fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
 New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
 `plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.
+
+## 2026-12-07 — Care due API endpoint (`GET /api/v1/care_due`)
+
+Read-only JSON of plants needing water (now, or within `days` 0–14), for an external dashboard
+(Jef's home page). Authorized by the project API key in a header only (`Authorization: Bearer`
+or `X-Api-Key`, no query-param fallback); 401 JSON otherwise. Excludes archived, snoozed and
+never-watered plants; `due_on` = `date_max_watering`, `status` needs_water|scheduled, most
+overdue first. Header parsing + constant-time compare extracted into the `ApiKeyAuthentication`
+concern, now shared with `/transmit`. Docs in `docs/api-sensors.md`. Tests:
+`test/controllers/api/v1/care_due_controller_test.rb` (7); full suite 446 runs, all passing.
