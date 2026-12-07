@@ -333,3 +333,21 @@ Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headl
 fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
 New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
 `plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.
+
+## 2026-12-07 — Issue #126: backups, scheduled sync, restore to prod (Ops)
+
+Built the `live-data` standard (recipe C, modeled on ncnahub's `backup.sh`). New: `backup.sh`
+(snapshot / `--list` / `--check` / `--sync [--deep]` / `--restore dev|prod`), `backup/` (daily timer
++ service + OnFailure toast, `notify-failure.sh`, `user_storage_paths.sql`, `test.sh`). Removed
+`util/clone_production_db_to_local.sh` and `util/list_user_storage_paths.rb` (folded into
+`--sync`; the per-user upload list is now SQL so no `rails runner` is needed). `pg_dump` streams
+over SSH, so nothing piles up in the server's `db_backups/`. Dev loads are one transaction, save the
+old dev DB to `dev-previous/`, and `--sync` skips (exit 0) when dev's schema is ahead.
+Gotcha found: `pg_restore --list | grep -q` under `pipefail` fails on large dumps (SIGPIPE).
+Verified: `backup/test.sh` (63 checks); the July prod dump loaded into a scratch "prod" DB → backup
+→ `--sync` correctly skipped the real dev DB (dev at 20261025 > 20260730) → `--restore dev --deep`
+with a user email into a scratch dev DB (data identical, 149 uploads) → damaged + restored the
+scratch prod (pre-restore snapshot taken, services called in order); round trip of the real dev DB
+(36 tables, checksums identical). `bin/rails test` green. Nothing was run against production.
+Pending Jef (PR body): first real backup, prod dry run, enable the timer, delete server `db_backups/`,
+confirm the Sidekiq unit name / sudo.

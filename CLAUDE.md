@@ -129,7 +129,7 @@ to `agent_log/README.md` (date range + topic hook); (3) create a fresh `agent_lo
 | Notifications (email + web push) | `docs/notifications.md` |
 | Background jobs / Sidekiq | `docs/background-jobs.md` |
 | Sensor API / transmit endpoint | `docs/api-sensors.md` |
-| Deployment, server env, production Sidekiq, dev-env gotchas, plant graphics / Active Storage | `docs/deployment.md` |
+| Deployment, server env, production Sidekiq, backups / sync to dev / restore (`./backup.sh`; backups live only on Jef's desktop), dev-env gotchas, plant graphics / Active Storage | `docs/deployment.md` |
 | Auth, guests, merge, account deletion, Google Sign-In | `docs/auth-accounts.md` |
 | Stimulus controllers (roster + cross-controller gotchas) | `app/javascript/controllers/CLAUDE.md` |
 | Tests (fixtures, multi-tenancy worlds, coverage) | `test/CLAUDE.md` |
