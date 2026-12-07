@@ -1,4 +1,6 @@
 class SensorReadingsController < ApplicationController
+  include ApiKeyAuthentication
+
   skip_before_action :require_onboarding, only: [:transmit]
   # transmit is the public sensor endpoint (authenticates via API key against the
   # project_id param); every other action is a normal, session-scoped web action.
@@ -56,8 +58,7 @@ class SensorReadingsController < ApplicationController
   # query param is deprecated (it ends up in nginx access logs) and kept only
   # until deployed firmware migrates — see docs/api-sensors.md.
   def transmit_api_key
-    header_key = request.headers['Authorization'].to_s[/\ABearer (.+)\z/, 1] ||
-                 request.headers['X-Api-Key'].presence
+    header_key = api_key_from_headers
     return header_key if header_key.present?
 
     if params['API_KEY'].present?

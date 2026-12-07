@@ -151,6 +151,13 @@ Rails.application.routes.draw do
 
   get '/.well-known/assetlinks.json', to: 'static#assetlinks'
 
+  # Machine-readable endpoints, authorized by a project API key (not a session).
+  namespace :api do
+    namespace :v1 do
+      get 'care_due', to: 'care_due#index'
+    end
+  end
+
   match '/404' => 'errors#not_found', :via => :all
   match '/422' => 'errors#unprocessable_entity', :via => :all
   match '/500' => 'errors#internal_server_error', :via => :all

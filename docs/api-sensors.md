@@ -34,6 +34,28 @@ query-param support can be removed.
 **Unauthenticated** — it authorizes via the API key, not a session. Tests must set
 `api_key` on the project in setup (see `test/CLAUDE.md`).
 
+## Care due endpoint (`GET /api/v1/care_due`)
+
+Read-only JSON for an external dashboard (Jef's home page reads it): the plants that need water.
+
+```
+curl -H "Authorization: Bearer xxx" "https://<host>/api/v1/care_due?project_id=1&days=2"
+```
+
+| Param | Required | Description |
+|---|---|---|
+| `project_id` | Yes | Project ID |
+| `days` | No | Also include plants due within this many days (0-14, default 0) |
+
+Returns `{ project_id, today, plants: [{ id, name, location, last_watered_on, due_on, days_until_due, status, url }] }`,
+most overdue first. `due_on` is `date_max_watering`; `status` is `needs_water` when that day has
+arrived, else `scheduled`. Archived, snoozed and never-watered plants are left out.
+
+**API key**: header only (`Authorization: Bearer` or `X-Api-Key`), same project key as `/transmit`.
+There is no query-param fallback here. A wrong or missing key gets `401 {"error":"Unauthorized"}`.
+The header parsing and constant-time compare are shared with `/transmit` in the
+`ApiKeyAuthentication` concern.
+
 ## Other sensor routes
 
 | Route | Purpose |
