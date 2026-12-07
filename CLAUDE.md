@@ -28,12 +28,13 @@ Ransack for search/filtering · guest accounts are real `User` rows (`guest: tru
 ## Commands
 
 ```bash
-cd /home/jef/autofauna && bin/rails <cmd>   # server | console | test | db:migrate | routes
+cd /home/jef/projects/autofauna && bin/rails <cmd>   # server | console | test | db:migrate | routes
 cap production deploy
 ```
 
-**Never run `bin/rails` yourself — instruct the user to run it and report back** (migrations,
-tests, console, routes, server). The global `rails` binary is not this project's.
+**You may run `bin/rails test` yourself. Never run any other `bin/rails` command — instruct the
+user to run it and report back** (migrations, console, routes, server). The global `rails` binary
+is not this project's.
 
 ## Domain Model
 
