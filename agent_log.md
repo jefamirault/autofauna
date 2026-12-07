@@ -333,3 +333,15 @@ Tests: `node test/javascript/plant_search_test.mjs` (69 cases, passing); a headl
 fixture exercised the controller (buttons ⇄ query, sort, toggles, URL, saved search, `/`).
 New Minitest: `test/models/plant_search_query_test.rb` + 4 index/bulk tests in
 `plants_controller_test.rb`. Pending Jef: `db:migrate` and the test run.
+
+## 2026-12-07 — Issue #116: Device API v1 spec (proposed, docs only)
+
+IoT-architect role. Wrote `docs/openapi/v1.yaml` (OpenAPI 3.1, every #116 endpoint plus
+`/care_due` from PR #127) and `docs/specs/issue-116-device-api-v1.md` (prose, status *proposed*,
+open questions Q1–Q7 at the top). Key choices: `/api/v1` holds a device family (device tokens) and
+an integration family (`care_due`, future `care:read` token), with one base controller, envelope
+and error model. `POST /readings` always returns 200 with one final result per item. Items are
+observation-shaped (`values` map) and stored as rows per metric. Gateway relay rules from #121
+are written in (`X-Autofauna-Gateway` grants nothing; an invalid one fails the request). No code
+changed, and `/transmit` is untouched. Its deletion (#120) vs. the charter's "live devices
+depend on it" is Q1 for Jef. Also flagged: README shows what looks like a real API key (Q7).
