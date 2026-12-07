@@ -34,6 +34,11 @@ query-param support can be removed.
 **Unauthenticated** — it authorizes via the API key, not a session. Tests must set
 `api_key` on the project in setup (see `test/CLAUDE.md`).
 
+## Device API v1 (proposed)
+
+The versioned replacement for `/transmit` is specified in `docs/specs/issue-116-device-api-v1.md`
+and `docs/openapi/v1.yaml` (status: proposed, not built).
+
 ## Other sensor routes
 
 | Route | Purpose |

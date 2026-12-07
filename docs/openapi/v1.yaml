@@ -1,0 +1,978 @@
+# Autofauna Device API v1: the wire contract.
+#
+# STATUS: PROPOSED (issue #116). Nothing in this file is implemented yet,
+# except GET /api/v1/care_due (PR #127), which is implemented with interim
+# auth. The prose companion, with open questions and rationale, is
+# docs/specs/issue-116-device-api-v1.md. Read that first.
+#
+# When implemented, this file is served verbatim at GET /api/v1/openapi.yaml
+# and a contract test resolves every path below through
+# Rails.application.routes.recognize_path.
+openapi: 3.1.0
+info:
+  title: Autofauna Device API
+  version: 1.0.0-proposed
+  x-status: proposed
+  summary: Send readings, receive config and commands, manage a device's own identity.
+  description: |
+    The HTTP API that sensor nodes, actuators and the optional edge gateway
+    use to talk to an Autofauna server. Any microcontroller that can make an
+    HTTPS POST with a JSON body can implement it.
+
+    ## Client obligations (read before writing firmware)
+
+    These rules let the server grow v1 without breaking devices you cannot
+    reach. Full policy: `docs/api-versioning.md` (#120).
+
+    1. **Ignore unknown fields** in every response object. New keys appear
+       in v1 without a version bump.
+    2. **Tolerate unknown enum values.** An unknown per-item `status` is
+       not success: keep the item and retry later. An unknown command `name`
+       must be acked `failed` with error code `unsupported_command`.
+       An unknown error `code` is handled by its HTTP status class.
+    3. **Commands are delivered at least once.** Persist the last 16
+       executed command ids in non-volatile storage and skip repeats.
+       This is a MUST for any device with an actuator (pump, valve, relay).
+    4. **Never trust your own clock.** Every response carries
+       `server_epoch`. A device without an RTC either sets its clock from
+       it or sends `uptime_s` and lets the server work out `taken_at`.
+    5. **Drive retries from the status code**, using the retry table under
+       `ErrorResponse`.
+
+    ## Authentication
+
+    Every endpoint except `/health`, `/openapi.yaml` and `/devices/claim`
+    needs `Authorization: Bearer afd_<lookup12>_<secret32>`, a device
+    token issued in the web UI (spec #117). The token alone decides the
+    project and the device. A `project_id` in a request is ignored, and if
+    it disagrees with the token the request fails with
+    `403 project_mismatch`.
+
+    A gateway relaying for a device forwards the **device's** token
+    unchanged and adds its own token in `X-Autofauna-Gateway`, which
+    records provenance only and grants nothing (spec #121). Tokens never
+    go in query strings.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://plants.jefamirault.com/api/v1
+    description: Primary hosted instance
+  - url: http://localhost:3000/api/v1
+    description: Local development
+  - url: http://{gateway}/api/v1
+    description: An on-site edge gateway serves the identical surface (#121)
+    variables:
+      gateway:
+        default: autofauna-gateway.local
+
+security:
+  - deviceToken: []
+
+tags:
+  - name: meta
+    description: Unauthenticated reachability, clock and contract discovery.
+  - name: readings
+    description: Ingest (spec #118).
+  - name: commands
+    description: One-shot imperative commands to a device (spec #119).
+  - name: devices
+    description: A device's own identity, config and credentials (spec #117).
+  - name: integrations
+    description: Read-only project data for dashboards and other software, not devices.
+
+paths:
+  /health:
+    get:
+      tags: [meta]
+      operationId: getHealth
+      summary: Reachability and server clock
+      description: |
+        Unauthenticated. A device may call it at boot to set its clock
+        from `server_epoch` before its first reading. It sends no token
+        and gets no device-specific data back.
+      security: []
+      responses:
+        "200":
+          description: Server is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+              example:
+                status: ok
+                api_version: "1"
+                served_by: server
+                request_id: 6f1c2a9e-1b7d-4a53-9f0e-2d8c1e4b7a10
+                server_time: "2026-12-07T15:04:05Z"
+                server_epoch: 1796655845
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /openapi.yaml:
+    get:
+      tags: [meta]
+      operationId: getOpenApi
+      summary: This document
+      security: []
+      responses:
+        "200":
+          description: The OpenAPI document for v1
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  /readings:
+    post:
+      tags: [readings]
+      operationId: postReadings
+      summary: Send a batch of observations for one device
+      description: |
+        A batch holds 0–500 observations, all from the device that owns the
+        bearer token: one device per request, by construction (#121).
+        An empty batch is allowed and works as a check-in that fetches
+        config and commands.
+
+        **Status codes.** A well-formed, authenticated batch always gets
+        **200**. The outcome of each item is in `results`, in request
+        order. One bad item never fails the batch, and a duplicate is a
+        success (the reading is already stored, so drop it from your
+        queue). The request as a whole fails only for `400`, `401`, `403`,
+        `413`, `415`, `429` and `5xx`.
+
+        **Durability.** Readings are committed before the response is
+        sent. Commands in the response are claimed in a separate
+        transaction after that commit, so a failed insert never consumes
+        a command.
+
+        Requires scope `readings:write`.
+      parameters:
+        - $ref: "#/components/parameters/GatewayToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReadingsRequest" }
+            examples:
+              dht22_direct:
+                summary: A DHT22 node posting directly, clock set from server_epoch
+                value:
+                  device:
+                    firmware_version: 2.0.0
+                    config_version: 3
+                    uptime_s: 86412
+                  readings:
+                    - idempotency_key: b7-000412
+                      sensor: dht
+                      taken_at: 1796655600
+                      values: { temperature: 21.4, humidity: 48.2 }
+              no_clock:
+                summary: A node with no clock yet, timestamps from uptime only
+                value:
+                  device:
+                    firmware_version: 2.0.0
+                    config_version: 3
+                    uptime_s: 1210
+                  readings:
+                    - idempotency_key: b8-000001
+                      sensor: dht
+                      uptime_s: 905
+                      values: { temperature: 21.1, humidity: 50.0 }
+                    - idempotency_key: b8-000002
+                      sensor: dht
+                      uptime_s: 1205
+                      values: { temperature: 21.3, humidity: 49.6 }
+                      error: null
+      responses:
+        "200":
+          description: Batch processed. Inspect `results` per item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReadingsResponse" }
+              example:
+                request_id: 6f1c2a9e-1b7d-4a53-9f0e-2d8c1e4b7a10
+                server_time: "2026-12-07T15:04:05Z"
+                server_epoch: 1796655845
+                summary: { created: 1, duplicate: 0, accepted_unbound: 0, rejected: 1 }
+                results:
+                  - index: 0
+                    status: created
+                  - index: 1
+                    status: rejected
+                    error:
+                      code: taken_at_too_old
+                      message: taken_at is more than 30 days in the past
+                      details: { field: taken_at }
+                config:
+                  version: 3
+                  read_interval_s: 60
+                  update_interval_s: 300
+                commands: []
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /commands:
+    get:
+      tags: [commands]
+      operationId: getCommands
+      summary: Claim pending commands for this device
+      description: |
+        For devices that send no readings (a pump doser) or want commands
+        sooner than their next batch. Returns the same `commands` and
+        `config` a `POST /readings` response would. Claiming marks each
+        command `delivered`; one not acked within 15 minutes is
+        redelivered (at least once, so dedupe by `id`).
+
+        Never long-polls. A device that needs lower latency polls more
+        often (spec #119).
+
+        Requires scope `commands:read`.
+      parameters:
+        - $ref: "#/components/parameters/GatewayToken"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum commands to claim (default 10)
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        "200":
+          description: Pending commands, oldest first (possibly empty)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommandsResponse" }
+              example:
+                request_id: 6f1c2a9e-1b7d-4a53-9f0e-2d8c1e4b7a10
+                server_time: "2026-12-07T15:04:05Z"
+                server_epoch: 1796655845
+                config: { version: 1, update_interval_s: 30 }
+                commands:
+                  - id: cmd_8f3k2m
+                    name: run_pump
+                    args: { pump: 2, ml: 50 }
+                    origin: server
+                    issued_at: "2026-12-07T15:00:00Z"
+                    expires_at: "2026-12-07T16:00:00Z"
+                    expires_epoch: 1796659200
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /commands/{id}/ack:
+    post:
+      tags: [commands]
+      operationId: ackCommand
+      summary: Report a command's outcome
+      description: |
+        Idempotent: repeating an ack returns 200 and the recorded state.
+        An ack for a command that has already reached a final state
+        (`acked`, `failed`, `expired`) does not change it. The response
+        says what the server recorded, and the device need not act on it.
+
+        Requires scope `commands:ack`. A command belonging to another
+        device is reported as `404`, never `403`.
+      parameters:
+        - $ref: "#/components/parameters/GatewayToken"
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/CommandId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommandAck" }
+            examples:
+              done:
+                value: { status: acked, result: { ml_dispensed: 50 } }
+              unsupported:
+                value:
+                  status: failed
+                  error: { code: unsupported_command, message: "unknown command name" }
+      responses:
+        "200":
+          description: Ack recorded (or already recorded)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommandAckResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /devices/claim:
+    post:
+      tags: [devices]
+      operationId: claimDevice
+      summary: Self-register with a one-time claim code
+      description: |
+        **Off by default** (spec #117). It is the weaker path. The
+        recommended path is a token generated in the web UI and flashed
+        into `secrets.h`. When enabled, a claim code is single-use and
+        expires after 15 minutes. The endpoint is rate-limited per IP,
+        and a code locks after 10 failed attempts.
+
+        Unauthenticated. The project comes from the claim code. A wrong,
+        expired, used or locked code all return the same
+        `401 claim_code_invalid`, so the response leaks nothing.
+
+        The token in the response is shown **once**. The server keeps only
+        its digest.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimRequest" }
+            example:
+              claim_code: K7QX-2MPD
+              uid: greenhouse-north-dht
+              kind: sensor
+              firmware_version: 2.0.0
+              hardware_model: nano-esp32-dht22
+      responses:
+        "201":
+          description: Device created (or matched by uid) and a token issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssuedTokenResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /devices/me:
+    get:
+      tags: [devices]
+      operationId: getDeviceMe
+      summary: The device that owns this token
+      description: |
+        Any valid token, including a gateway's own token, may read its
+        own device. Use it to check that a newly flashed token works.
+      responses:
+        "200":
+          description: The device and the presented token's metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    patch:
+      tags: [devices]
+      operationId: patchDeviceMe
+      summary: Report firmware, hardware, applied config and sensor channels
+      description: |
+        Devices report facts about themselves here. A device cannot
+        rename itself, change its project or edit its desired config.
+        Those belong to the web UI. Sending `channels` replaces the
+        declared channel list, which the UI uses to offer bindings for
+        `accepted_unbound` readings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DevicePatch" }
+            example:
+              firmware_version: 2.0.1
+              hardware_model: nano-esp32-dht22
+              config_version: 3
+              channels:
+                - key: dht
+                  metrics: [temperature, humidity]
+      responses:
+        "200":
+          description: Updated device
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /devices/me/rotate_token:
+    post:
+      tags: [devices]
+      operationId: rotateDeviceToken
+      summary: Issue a new token for this device
+      description: |
+        Issues a new token. The presented (old) token stays valid until
+        the new one is first used, then it is revoked automatically. If
+        the response is lost, the device still holds a working token and
+        can simply rotate again. A new token that is never used expires
+        after 24 hours. Proposed here; final lifecycle rules belong to
+        #117.
+
+        The new token is shown **once**. Persist it to non-volatile
+        storage *before* using it.
+      responses:
+        "201":
+          description: New token issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssuedTokenResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /care_due:
+    get:
+      tags: [integrations]
+      operationId: getCareDue
+      summary: Plants that need water now or soon
+      description: |
+        Read-only project data for an external dashboard (PR #127). Not
+        a device endpoint, but it lives in v1 and follows its envelope,
+        error model and tenancy rules.
+
+        **Auth, target:** a token with scope `care:read` (see open
+        question Q2 in the spec). The project comes from the token, and
+        `project_id` becomes optional. If present it must match, else
+        `403 project_mismatch`.
+
+        **Auth, interim (as shipped in #127):** the project API key in
+        `Authorization: Bearer` or `X-Api-Key`, with `project_id`
+        required. Removed together with `projects.api_key` (#117/#120).
+      parameters:
+        - name: project_id
+          in: query
+          required: false
+          description: Interim auth only. Ignored for scope matching under token auth, except that a mismatch is rejected.
+          schema: { type: integer }
+        - name: days
+          in: query
+          required: false
+          description: Also include plants due within this many days
+          schema: { type: integer, minimum: 0, maximum: 14, default: 0 }
+      responses:
+        "200":
+          description: Due plants, most overdue first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CareDueResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: "afd_<lookup12>_<secret32>"
+      description: |
+        Per-device token (#117). Scopes: `readings:write`,
+        `commands:read`, `commands:ack`; integration tokens: `care:read`.
+        Every valid token may call `/devices/me*` for itself.
+
+  parameters:
+    GatewayToken:
+      name: X-Autofauna-Gateway
+      in: header
+      required: false
+      description: |
+        Set only by an edge gateway relaying a device's request: the
+        **gateway's** own token. Stamps `via_device_id` on what the
+        request writes, and grants nothing. If present it must be a valid,
+        unrevoked token of a `gateway` device in the same project as the
+        bearer token. Otherwise the whole request is rejected with
+        `403 gateway_invalid`, so a revoked gateway learns it at once.
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Body is not valid JSON, or does not match the schema
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example:
+            error: { code: invalid_json, message: "request body is not valid JSON", details: {} }
+            request_id: 6f1c2a9e-1b7d-4a53-9f0e-2d8c1e4b7a10
+            server_time: "2026-12-07T15:04:05Z"
+            server_epoch: 1796655845
+    Unauthenticated:
+      description: Missing, malformed or unknown token (or claim code)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Forbidden:
+      description: Token is valid but revoked, lacks the scope, or is the wrong kind for this request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: No such resource for this device
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    PayloadTooLarge:
+      description: More than 500 items, or body over 256 KiB
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnsupportedMediaType:
+      description: Request body is not `application/json`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ValidationFailed:
+      description: Well-formed JSON that the server cannot accept
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RateLimited:
+      description: Too many requests. Wait `Retry-After` seconds.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalError:
+      description: Server bug. Retry with backoff. Batch items were not stored.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ServiceUnavailable:
+      description: Maintenance or overload. Retry after `Retry-After`.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  schemas:
+    Envelope:
+      type: object
+      description: Present at the top level of every response, success or error.
+      required: [request_id, server_time, server_epoch]
+      properties:
+        request_id:
+          type: string
+          description: Also sent as the `X-Request-Id` header. Quote it in bug reports.
+        server_time:
+          type: string
+          format: date-time
+          description: ISO 8601, UTC
+        server_epoch:
+          type: integer
+          format: int64
+          description: Unix seconds. Exists so firmware never has to parse ISO 8601.
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable, machine-readable. Branch on this, never on `message`.
+            The set is open: handle an unknown code by its HTTP status.
+          examples:
+            - invalid_json
+        message:
+          type: string
+          description: Human-readable English. May change at any time.
+        details:
+          type: object
+          description: 'Code-specific, e.g. `{ "field": "taken_at" }` or `{ "max_items": 500 }`'
+          additionalProperties: true
+
+    ErrorResponse:
+      description: |
+        Every non-2xx response. Retry behavior by status:
+
+        | Status | Meaning | Client should |
+        |---|---|---|
+        | 400, 413, 415 | Request can never succeed as sent | Drop it (dead-letter), do not retry |
+        | 401 | Token missing, malformed or unknown | Stop sending, surface "check token" |
+        | 403 | Revoked, missing scope, project or gateway mismatch | Stop sending, hold queued data, surface it |
+        | 404 | Unknown resource | Drop it |
+        | 422 | Validation (non-batch endpoints) | Drop it, log `error.details` |
+        | 429, 503 | Slow down | Retry after `Retry-After` |
+        | 500, network error, timeout | Transient | Retry with exponential backoff and jitter |
+
+        Error codes defined in v1:
+        `invalid_json`, `invalid_request` (400) · `token_missing`,
+        `token_invalid`, `claim_code_invalid` (401) · `token_revoked`,
+        `insufficient_scope`, `project_mismatch`, `gateway_invalid`,
+        `gateway_token_not_allowed`, `claim_disabled` (403) · `not_found`
+        (404) · `batch_too_large`, `payload_too_large` (413) ·
+        `unsupported_media_type` (415) · `validation_failed` (422) ·
+        `rate_limited` (429) · `internal_error` (500) ·
+        `service_unavailable` (503).
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [error]
+          properties:
+            error: { $ref: "#/components/schemas/Error" }
+
+    HealthResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [status, api_version]
+          properties:
+            status: { type: string, enum: [ok] }
+            api_version: { type: string, const: "1" }
+            served_by:
+              type: string
+              description: "`server`, or `gateway` when an edge gateway answered"
+              examples: [server]
+
+    ReadingsRequest:
+      type: object
+      required: [readings]
+      properties:
+        device:
+          $ref: "#/components/schemas/DeviceStatus"
+        readings:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Observation" }
+
+    DeviceStatus:
+      type: object
+      description: |
+        Facts the device reports on every batch. `config_version` drives
+        config reconciliation (#119). `uptime_s` is the device's uptime
+        at the moment it sends, and is needed to place items that carry
+        only `uptime_s` in time.
+      properties:
+        firmware_version: { type: string, maxLength: 32 }
+        config_version: { type: integer, minimum: 0 }
+        uptime_s: { type: integer, minimum: 0 }
+
+    Observation:
+      type: object
+      description: |
+        One sample from one sensor channel at one moment, possibly of
+        several metrics (a DHT22 reads temperature and humidity together).
+        The server stores one row per metric, sharing a `sample_id` (#118).
+
+        **Time:** send `taken_at` (Unix seconds, or ISO 8601) if the
+        device clock is set, else `uptime_s`. With neither, the server
+        uses the receive time. Server-side skew rules (#118) may correct
+        or reject it. A `taken_at` before 2020-01-01 is treated as an
+        unset clock.
+      required: [values]
+      properties:
+        idempotency_key:
+          type: string
+          maxLength: 64
+          description: |
+            Unique per device, forever. Resending the same key returns
+            `duplicate` and stores nothing. Recommended form:
+            `<boot-count>-<sequence>`. Without a key the item is never
+            deduplicated. Keys are strongly recommended for anything that
+            retries.
+        sensor:
+          type: string
+          maxLength: 64
+          description: |
+            The device-local channel key (e.g. `dht`, `soil1`). Resolved to
+            a Sensor bound to this device. If unresolved, the item is
+            still stored and reported `accepted_unbound`. Omit for a
+            single-channel device.
+        taken_at:
+          oneOf:
+            - type: integer
+              format: int64
+              description: Unix seconds
+            - type: string
+              format: date-time
+        uptime_s:
+          type: integer
+          minimum: 0
+          description: Device uptime when the sample was taken
+        values:
+          type: object
+          minProperties: 1
+          description: |
+            Metric name → number. Known metrics and their canonical units:
+            `temperature` (C), `humidity` (%RH), `ph` (pH),
+            `ec` (uS/cm), `tds` (ppm), `soil_moisture` (%),
+            `water_level` (cm), `light` (lx). Unknown metric names are
+            accepted and stored, never rejected. Values are stored to 4
+            decimal places. Out-of-range values are stored and marked
+            suspect, never rejected.
+          additionalProperties: { type: number }
+        units:
+          type: object
+          description: |
+            Per-metric unit, only when not canonical, e.g.
+            `{ "temperature": "F" }`. The server converts known
+            alternates and stores the rest as sent.
+          additionalProperties: { type: string, maxLength: 16 }
+        error:
+          type: [string, "null"]
+          maxLength: 255
+          description: Sensor fault text (e.g. "DHT read timeout"). May accompany empty-ish values.
+        meta:
+          type: object
+          description: Free-form, stored as JSON. Max 2 KiB serialized.
+          additionalProperties: true
+
+    ReadingsResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [summary, results, config, commands]
+          properties:
+            summary:
+              type: object
+              required: [created, duplicate, accepted_unbound, rejected]
+              properties:
+                created: { type: integer }
+                duplicate: { type: integer }
+                accepted_unbound: { type: integer }
+                rejected: { type: integer }
+            results:
+              type: array
+              description: |
+                Exactly one entry per request item, same order. An item is
+                safe to drop from the client's queue if and only if its
+                status is `created`, `duplicate`, `accepted_unbound`, or
+                `rejected`. There is no implicit outcome. An item missing
+                from `results` (which would be a server bug) must be kept.
+              items: { $ref: "#/components/schemas/ItemResult" }
+            config: { $ref: "#/components/schemas/DesiredConfig" }
+            commands:
+              type: array
+              description: Empty unless the token has `commands:read`
+              items: { $ref: "#/components/schemas/Command" }
+
+    ItemResult:
+      type: object
+      required: [index, status]
+      properties:
+        index: { type: integer, description: Position in the request array }
+        status:
+          type: string
+          description: |
+            `created`: stored. `duplicate`: already stored under this
+            idempotency key. `accepted_unbound`: stored, but `sensor` did
+            not match a channel, so fix the binding in the UI.
+            `rejected`: will never be stored (see `error`), so drop it.
+            Treat any other value as not yet stored.
+          enum: [created, duplicate, accepted_unbound, rejected]
+        quality:
+          type: string
+          description: Present when not `good`, e.g. `suspect` for out-of-range or old timestamps
+          examples: [suspect]
+        time_source:
+          type: string
+          description: How `taken_at` was decided (#118)
+          enum: [device_clock, skew_corrected, server_assigned]
+        error: { $ref: "#/components/schemas/Error" }
+
+    DesiredConfig:
+      type: object
+      description: |
+        The full desired config, echoed on every readings and commands
+        response (reconciliation, not commands: #119). When `version`
+        differs from what the device applied, apply it and report the new
+        `config_version` on the next request. Unknown keys are ignored.
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 0 }
+        read_interval_s: { type: integer, minimum: 1 }
+        update_interval_s: { type: integer, minimum: 10 }
+      additionalProperties: true
+
+    CommandId:
+      type: string
+      maxLength: 32
+      description: Opaque. Compare as a string. Persist the last 16 executed ids and skip repeats.
+
+    Command:
+      type: object
+      required: [id, name, args, origin, expires_epoch]
+      properties:
+        id: { $ref: "#/components/schemas/CommandId" }
+        name:
+          type: string
+          description: |
+            v1 names: `reset`, `set_next_index` (`{index}`), `run_pump`
+            (`{pump, ml}`). The set is open: ack an unknown name as
+            `failed` / `unsupported_command`.
+        args: { type: object, additionalProperties: true }
+        origin:
+          type: string
+          description: |
+            `server`, or `gateway` for a command issued by an edge gateway's
+            local rules (#121). Dedupe covers both.
+          enum: [server, gateway]
+        issued_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        expires_epoch:
+          type: integer
+          format: int64
+          description: Do not execute at or after this time. Ack as `failed` / `expired` instead.
+
+    CommandsResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [config, commands]
+          properties:
+            config: { $ref: "#/components/schemas/DesiredConfig" }
+            commands:
+              type: array
+              items: { $ref: "#/components/schemas/Command" }
+
+    CommandAck:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [acked, failed] }
+        result:
+          type: object
+          additionalProperties: true
+        error: { $ref: "#/components/schemas/Error" }
+
+    CommandAckResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [command]
+          properties:
+            command:
+              type: object
+              required: [id, state]
+              properties:
+                id: { $ref: "#/components/schemas/CommandId" }
+                state:
+                  type: string
+                  description: What the server has recorded. May differ from the ack if the command was already final.
+                  enum: [pending, delivered, acked, failed, expired]
+
+    ClaimRequest:
+      type: object
+      required: [claim_code, uid]
+      properties:
+        claim_code: { type: string, maxLength: 16 }
+        uid:
+          type: string
+          maxLength: 64
+          description: Device's stable id, unique within the project (e.g. MAC-derived or chosen name)
+        kind: { type: string, enum: [sensor, actuator, gateway], default: sensor }
+        firmware_version: { type: string, maxLength: 32 }
+        hardware_model: { type: string, maxLength: 64 }
+
+    IssuedTokenResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [device, token]
+          properties:
+            device: { $ref: "#/components/schemas/Device" }
+            token:
+              type: object
+              required: [value, lookup_prefix, scopes]
+              properties:
+                value:
+                  type: string
+                  description: The full secret token. Shown once and never retrievable again.
+                  examples: ["afd_a1b2c3d4e5f6_<32 chars>"]
+                lookup_prefix: { type: string }
+                scopes: { type: array, items: { type: string } }
+                expires_at:
+                  type: [string, "null"]
+                  format: date-time
+
+    Device:
+      type: object
+      required: [id, uid, kind]
+      properties:
+        id: { type: integer }
+        uid: { type: string }
+        name: { type: string }
+        kind: { type: string, description: "`sensor`, `actuator`, `gateway` (open set)" }
+        firmware_version: { type: [string, "null"] }
+        hardware_model: { type: [string, "null"] }
+        last_seen_at: { type: [string, "null"], format: date-time }
+        config: { $ref: "#/components/schemas/DesiredConfig" }
+        reported_config_version: { type: [integer, "null"] }
+        channels:
+          type: array
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string }
+              metrics: { type: array, items: { type: string } }
+              sensor_id:
+                type: [integer, "null"]
+                description: The bound Sensor, or null if unbound
+
+    DeviceResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [device, token]
+          properties:
+            device: { $ref: "#/components/schemas/Device" }
+            token:
+              type: object
+              description: Metadata about the token used for this request. Never the secret.
+              properties:
+                lookup_prefix: { type: string }
+                scopes: { type: array, items: { type: string } }
+                expires_at: { type: [string, "null"], format: date-time }
+
+    DevicePatch:
+      type: object
+      minProperties: 1
+      properties:
+        firmware_version: { type: string, maxLength: 32 }
+        hardware_model: { type: string, maxLength: 64 }
+        config_version: { type: integer, minimum: 0 }
+        channels:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string, maxLength: 64 }
+              metrics: { type: array, items: { type: string } }
+
+    CareDueResponse:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [project_id, today, plants]
+          properties:
+            project_id: { type: integer }
+            today: { type: string, format: date }
+            plants:
+              type: array
+              items:
+                type: object
+                required: [id, name, due_on, days_until_due, status]
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
+                  location: { type: [string, "null"] }
+                  last_watered_on: { type: [string, "null"], format: date }
+                  due_on: { type: string, format: date, description: "`date_max_watering`" }
+                  days_until_due: { type: integer }
+                  status: { type: string, enum: [needs_water, scheduled] }
+                  url: { type: string, format: uri }
