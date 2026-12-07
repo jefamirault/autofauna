@@ -29,32 +29,83 @@ cap production deploy
 - **Rails commands on the server:** use `/home/deploy/autofauna/current`, e.g.
   `cd /home/deploy/autofauna/current && RAILS_ENV=production bin/rails db:migrate`.
 
-## Cloning production data locally
+## Backups, sync to dev, and restore
 
-`util/clone_production_db_to_local.sh` (env vars `AUTOFAUNA_SERVER`, `AUTOFAUNA_USER` — from the
-shell env or `.rbenv-vars`, which the script loads via `eval "$(rbenv vars)"`; pass `-s` to also
-boot the dev server) dumps + restores the production DB. Paths are derived from the script's
-location, so it works from any checkout path.
+`./backup.sh` (repo root) follows the `live-data` standard. Backups live **only on Jef's desktop**
+(`~/backups/autofauna/`, mode 700); there is no off-site copy.
 
-- Uploads use the **Disk** service rooted at `Rails.root.join("storage")` (a Capistrano
-  `linked_dir` → `shared/storage/` on prod). The DB clone copies `active_storage_blobs` rows (with
-  keys) but **not** the files; pass `--storage` to also rsync `shared/storage/` → local `storage/`.
-- **Active Storage files are NOT synced by default** — without `--storage`, cloned records render
-  broken images locally.
-- **Variants do not "just regenerate" after a clone.** `track_variants` is on, so the dump carries
-  `active_storage_variant_records` rows from production; Rails treats a tracked variant as already
-  processed and serves a URL to a file that was never synced (blank image) instead of rebuilding it.
-  Any variant that is *tracked* must also be *transferred* — or its record deleted so Rails rebuilds.
-- **Targeted image sync (bandwidth saver):** with `--storage`, set
-  `AUTOFAUNA_SYNC_USER_EMAIL=<email>` (the **app login** email) to sync only that user's images. The
-  script runs `util/list_user_storage_paths.rb` against the restored local DB to compute Disk paths
-  (`key[0..1]/key[2..3]/key`) and passes them to `rsync --files-from`. Unset → full sync.
-  - It covers **every attachable model** scoped to the user's projects — `Plant#custom_image`
-    (PlantGraphics) and `Location#picture` / `Tank#picture` (HasPicture) — **plus tracked variants**.
-    A new attachable model must be added to `record_scopes` in that script or its uploads will
-    silently never sync.
-  - Scoping is `user.projects` (`owner_id`), so records in projects you only *collaborate* on are
-    excluded.
+```bash
+./backup.sh                          # snapshot production -> ~/backups/autofauna/YYYY-MM-DD
+./backup.sh --list                   # snapshots: size, space each adds, schema version
+./backup.sh --check                  # exit 1 if the newest snapshot is over 2 days old
+./backup.sh --sync [--deep]          # snapshot, then load it into the dev database
+./backup.sh --restore dev  [DATE] [--deep]
+./backup.sh --restore prod [DATE] [--dry-run]
+```
+
+**A snapshot** holds `db.dump` (`pg_dump -Fc` streamed over SSH: no dump is left on the server),
+`schema_version` (newest migration in the dump), `storage/` (`shared/storage/`, the Active Storage
+Disk service), `public/` (`shared/public/{uploads,system}` if present) and `server/` (`master.key`,
+`sidekiq.yml`, `production.key` if any, `.rbenv-vars`: secrets, never commit them). Unchanged
+uploads are hard-linked to the previous snapshot. A dump that `pg_restore --list` can't read fails
+the run, stays as `.in-progress-<date>/` for a week, and nothing is pruned. Retention: newest 14 +
+one per ISO week for 8 weeks before (`AUTOFAUNA_KEEP_DAILY` / `_WEEKLY`). A prod restore first saves
+`pre-restore-<timestamp>/` (kept 30 days).
+
+**Settings** come from the environment, else `.env` / `.rbenv-vars` in the repo root (parsed, not
+sourced; `.env` has CRLF endings). Server: `AUTOFAUNA_SERVER` (default: the `server` line in
+`config/deploy/production.rb`), `AUTOFAUNA_USER` (`deploy`), `AUTOFAUNA_DEPLOY_PATH`
+(`/home/deploy/autofauna`). Prod DB: `AUTOFAUNA_PROD_DB` (`autofauna`), `_PROD_DB_USER` (`deploy`),
+`_PROD_DB_HOST` (`127.0.0.1`); the password comes from `~/.pgpass` on the server. Dev DB: `.env`'s
+`DATABASE`, `DATABASE_USER`, `DATABASE_PASSWORD`. Prod restore service commands:
+`AUTOFAUNA_SIDEKIQ_STOP` / `_START` (`sudo systemctl stop|start sidekiq`), `AUTOFAUNA_APP_RESTART`
+(`touch …/current/tmp/restart.txt`). `AUTOFAUNA_BACKUP_DIR` moves the backups.
+
+**Dev load** (`--sync`, `--restore dev`): dumps the current dev DB to
+`~/backups/autofauna/dev-previous/` (undo: `./backup.sh --restore dev dev-previous`), then
+`pg_restore --clean --if-exists --no-owner --no-acl --single-transaction` (all or nothing), and resets
+`ar_internal_metadata.environment` to `development`. It uses `psql`/`pg_restore` only, no Rails; if
+the checkout has newer migrations than the snapshot it says to run `bin/rails db:migrate`.
+- **`--sync` skips the dev load (exit 0, logged) when the dev DB has a migration newer than the
+  snapshot**, so a migration in progress isn't wiped nightly. `--restore dev` warns and loads anyway.
+- **Shallow by default** (database only): uploads render as broken images. `--deep` copies the
+  snapshot's `storage/` into local `storage/` (no deletes; production's is ~0.5 GB).
+- **Variants do not "just regenerate" after a load.** `track_variants` is on, so the dump carries
+  `active_storage_variant_records` rows; Rails serves a tracked variant without rebuilding it, so a
+  missing file is a blank image. Any variant that is *tracked* must also be *transferred*.
+- **One user's uploads:** with `--deep`, set `AUTOFAUNA_SYNC_USER_EMAIL=<app login email>` to copy
+  only uploads attached to that user's projects (`projects.owner_id`; collaborations excluded), plus
+  their tracked variants. `backup/user_storage_paths.sql` computes the Disk paths
+  (`key[0..1]/key[2..3]/key`) from the freshly loaded dev DB. **A new attachable model must be added
+  to that SQL** (today: Plant `custom_image`, Location/Tank `picture`) or its uploads never sync.
+  An email with no uploads fails loudly.
+
+**Prod restore** (Jef only, never an agent): always `--dry-run` first (lists the upload changes,
+table count, and production's vs. the snapshot's schema). The real run asks for `yes`, takes a
+`pre-restore-*` snapshot, stops Sidekiq, restores the DB in one transaction (on failure the DB is
+untouched and Sidekiq is restarted), copies uploads back (no `--delete`: newer uploads stay),
+restarts Passenger and starts Sidekiq. If the deployed code is ahead of the snapshot's schema, run
+`cd /home/deploy/autofauna/current && RAILS_ENV=production bin/rails db:migrate` afterwards.
+
+**Schedule:** `backup/autofauna-backup.timer` runs `backup.sh --sync` daily at 03:45 (±30 min,
+`Persistent=true`) from the main checkout `~/projects/autofauna`; on failure,
+`autofauna-backup-failed.service` runs `backup/notify-failure.sh`, a Windows toast (the desktop is
+WSL). Install:
+
+```bash
+systemctl --user link ~/projects/autofauna/backup/autofauna-backup.service \
+                      ~/projects/autofauna/backup/autofauna-backup.timer \
+                      ~/projects/autofauna/backup/autofauna-backup-failed.service
+systemctl --user enable --now autofauna-backup.timer
+journalctl --user -u autofauna-backup      # logs
+```
+
+Don't start `autofauna-backup-failed.service` to test it (real toast); run
+`backup/notify-failure.sh autofauna-backup "test"` instead.
+
+**Tests:** `backup/test.sh` runs `backup.sh` against a fake server on this machine (two scratch
+Postgres databases + a temp dir; needs `.env`'s dev credentials). It never touches the server,
+`~/backups` or the dev database.
 
 ## Plant graphics / Active Storage
 

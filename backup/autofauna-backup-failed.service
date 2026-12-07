@@ -1,0 +1,10 @@
+# Run by autofauna-backup.service's OnFailure=: shows a Windows toast.
+# Installed with the other units (see docs/deployment.md § Backups).
+# Starting this unit pops a real "backup failed" toast; to test the toast,
+# run: backup/notify-failure.sh autofauna-backup "test, ignore"
+[Unit]
+Description=Notify that the Autofauna backup failed
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/autofauna/backup/notify-failure.sh autofauna-backup

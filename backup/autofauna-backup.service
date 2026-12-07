@@ -1,0 +1,17 @@
+# Daily backup of production to this machine, loaded into the local dev
+# database too. Runs ../backup.sh --sync (database only; add --deep for uploads).
+# Install (see docs/deployment.md § Backups):
+#   systemctl --user link ~/projects/autofauna/backup/autofauna-backup.service \
+#                         ~/projects/autofauna/backup/autofauna-backup.timer \
+#                         ~/projects/autofauna/backup/autofauna-backup-failed.service
+#   systemctl --user enable --now autofauna-backup.timer
+# Logs: journalctl --user -u autofauna-backup
+[Unit]
+Description=Back up Autofauna production data
+Wants=network-online.target
+After=network-online.target
+OnFailure=autofauna-backup-failed.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/autofauna/backup.sh --sync
