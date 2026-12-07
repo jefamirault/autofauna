@@ -1334,11 +1334,14 @@ a.plant-card-location:hover .mv
   // card height (object-fit: contain letterboxes other ratios). Capped at 45%
   // of the card so narrow cards (e.g. 3 columns on a small laptop) keep a
   // text column.
+  // Outer calc() is load-bearing: sassc-rails re-parses compiled CSS in its
+  // compressor (test/production), where libsass treats a bare min() as its
+  // own number function and fails on the var(). Inside calc() it's left alone.
   .plant-card
     --card-h: 19rem
     min-height: var(--card-h)
     display: grid
-    grid-template-columns: auto unquote("min(calc(var(--card-h) * 3 / 4), 45%)") minmax(0, 1fr)
+    grid-template-columns: auto unquote("calc(min(var(--card-h) * 3 / 4, 45%))") minmax(0, 1fr)
     grid-template-rows: minmax(0, 1fr) auto
   .plant-card-select
     grid-row: 1 / -1

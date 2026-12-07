@@ -347,3 +347,13 @@ archive wrapped in `.plants-archive` with its own automatic grid. Behavior chang
 gets a one-line note about the compact tier; photo link carries the plant name as `title`.
 Verified via sassc compile + headless screenshots of a static harness (Auto, 2, 3@900px, 4, 6);
 not yet checked in the running app.
+
+## 2026-12-07 — Fix #124 SASS breaking every page in test (and likely production)
+
+Full suite had 91 errors: `"calc(var(--card-h) * 3 / 4)" is not a number for 'min'`. The
+`+grid-cards` photo track (`plants.sass`) compiled fine, but sassc-rails's CSS compressor
+(default `css_compressor = :sass` outside dev) re-parses the compiled CSS, and libsass treats a
+bare `min()` as its own function. Rewrote it as `calc(min(var(--card-h) * 3 / 4, 45%))`
+(same value, survives the second pass; reproduced both ways with SassC directly). Full suite:
+446 runs, 0 failures, 0 errors. Also: Jef now allows Claude to run `bin/rails test` itself
+(rule updated in global + project CLAUDE.md, test/CLAUDE.md, memory).
