@@ -18,7 +18,7 @@ Plant care & environmental monitoring. Rails 8, multi-tenant with project-based 
 
 ## Stack
 
-Rails 8.0 / Ruby 3.2.2 · PostgreSQL · Hotwire (Turbo + Stimulus) · Importmap (no Node) ·
+Rails 8.0 / Ruby 3.4 · PostgreSQL · Hotwire (Turbo + Stimulus) · Importmap (no Node) ·
 Sidekiq + Redis (sidekiq-cron) · SASS (sassc-rails) · Minitest + Capybara · Capistrano deploy.
 
 Conventions: custom auth (no Devise, `has_secure_password`) · Google Sign-In (JWT, `google_uid`) ·
