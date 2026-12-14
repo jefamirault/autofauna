@@ -76,6 +76,12 @@ user-assignable colors for UI filter buttons.
   not-found themselves.
 - Mass-assignment of associations must filter to the project (e.g. `assign_plant_groups`,
   `assign_plant_recipes`) to prevent cross-project attach.
+- **`create` builds through the project:** `current_project.<assoc>.new(params)`, never
+  `Model.new(params)`; never permit `:project_id` from a form.
+- **A record only references records in its own project.** Every `belongs_to` to another
+  project-owned model is guarded by `validates_same_project` (`ProjectScoped` concern), so a
+  forged `zone_id`/`recipe_id`/… is rejected on every path, API and JSON import included.
+  `upsert_all`/`update_all` skip validations: filter those rows to the project by hand.
 
 ### Turbo Stream on the plants index
 - Plant cards are **triple-rendered** (one per display mode; same `dom_id`). Turbo actions must use
