@@ -10,10 +10,6 @@
     </div>
   <% end %>
 
-  <%= form.hidden_field :loggable_type %>
-  <%= form.hidden_field :loggable_id %>
-  <%= form.hidden_field :user_id %>
-
   <div class="field">
     <%= form.label :description, t('attributes.description') %>
     <%= form.text_field :description, autofocus: log_entry.new_record? %>

@@ -4,6 +4,9 @@ class Plant < ApplicationRecord
   belongs_to :project
   belongs_to :location, optional: true
   belongs_to :recipe, optional: true  # primary recipe (cached for filtering/Ransack)
+
+  include ProjectScoped
+  validates_same_project :location, :recipe
   has_many :plant_recipes, -> { order(:position) }, dependent: :destroy
   has_many :recipes, through: :plant_recipes
   has_one :zone, through: :location

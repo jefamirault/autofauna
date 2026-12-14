@@ -26,7 +26,7 @@ class SensorsController < ApplicationController
 
   # POST /sensors or /sensors.json
   def create
-    @sensor = Sensor.new(sensor_params)
+    @sensor = current_project.sensors.new(sensor_params)
 
     respond_to do |format|
       if @sensor.save
@@ -70,6 +70,6 @@ class SensorsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def sensor_params
-      params.expect(sensor: [ :sensor_type_id, :name, :zone_id, :location, :project_id, :description ])
+      params.expect(sensor: [ :sensor_type_id, :name, :zone_id, :location, :description ])
     end
 end

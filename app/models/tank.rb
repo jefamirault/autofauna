@@ -5,6 +5,9 @@ class Tank < ApplicationRecord
   has_one :zone, through: :location
   has_many :log_entries, as: :loggable, dependent: :destroy
   belongs_to :project
+
+  include ProjectScoped
+  validates_same_project :location
   has_many :water_tests, dependent: :destroy
   has_many :recipe_sources
   has_many :water_changes, dependent: :destroy
