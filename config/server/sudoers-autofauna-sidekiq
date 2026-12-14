@@ -1,0 +1,20 @@
+# /etc/sudoers.d/autofauna-sidekiq
+#
+# Lets the `deploy` user restart and inspect the Sidekiq systemd unit without a
+# password, so `cap production deploy` can restart Sidekiq on the new release
+# (lib/capistrano/tasks/sidekiq.rake). Nothing else is granted: sudo matches
+# the arguments exactly, so `systemctl stop ...`, other units or extra flags
+# still need a password.
+#
+# Install (as a sudoer on the server; see docs/deployment.md):
+#   sudo install -o root -g root -m 440 sudoers-autofauna-sidekiq /etc/sudoers.d/autofauna-sidekiq
+#   sudo visudo -c
+#
+# The installed name must not contain a "." or end in "~", or sudo ignores it.
+# `systemctl status` pages through `less` only on a terminal, and systemd >= 247
+# (Ubuntu 22.04 ships 249) runs that pager in secure mode under sudo.
+
+Cmnd_Alias AUTOFAUNA_SIDEKIQ = /usr/bin/systemctl restart sidekiq-autofauna, \
+                               /usr/bin/systemctl status sidekiq-autofauna
+
+deploy ALL=(root) NOPASSWD: AUTOFAUNA_SIDEKIQ
