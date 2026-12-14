@@ -371,3 +371,16 @@ project's records on create and update.
 - Tests: `test/controllers/project_scoping_test.rb` (34, 26 of them fail on main),
   `test/models/project_scoped_test.rb` (4). Suite: 477 runs, 0 failures.
 - No `app/controllers/api` exists yet; `/transmit` was already scoped (d1fe5a9).
+
+## 2026-12-13 — Restart Sidekiq on deploy (#137)
+
+The #136 deploy left Sidekiq on the October release (Ruby 3.2.2). Cause: the Capfile required
+`capistrano/sidekiq` (2.3.1) but never called `install_plugin`, so the gem defined no tasks; even
+installed, 2.x defaults to a systemd *user* unit and ignores `systemctl` exit codes. Dropped the gem
+and added `lib/capistrano/tasks/sidekiq.rake`: after `deploy:publishing` it runs
+`sudo -n systemctl restart sidekiq-autofauna`, then waits (120 s) for the unit's main process to
+show `[n of m busy]` with `/proc/<pid>/cwd` equal to the resolved `current`, else fails the deploy.
+New `config/server/sudoers-autofauna-sidekiq` grants `deploy` exactly `systemctl restart|status
+sidekiq-autofauna` (`visudo -cf` OK). `docs/deployment.md` now names the right unit, has install
+steps and says to remove the stale, disabled `sidekiq.service`. Pending Jef: install the sudoers
+file, remove `sidekiq.service`, then deploy. Tests: 439 green.

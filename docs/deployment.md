@@ -15,17 +15,74 @@ cap production deploy
 
 ## Sidekiq in production
 
-- Managed via a systemd service (`/etc/systemd/system/sidekiq.service`).
-- Config lives in `config/deploy.rb` (config path, log path, pid path).
-- Logs: `/home/deploy/autofauna/log/sidekiq.log`; errors: `.../sidekiq_error.log`.
-- Working directory: `/home/deploy/autofauna/current` (the Capistrano symlink — **NOT**
-  `/home/deploy/autofauna`).
-- ExecStart uses `/home/deploy/.rbenv/bin/rbenv exec bundle exec sidekiq` (rbenv isn't in the
-  systemd PATH by default).
-- **Stale processes:** after a deploy, an old Sidekiq process may still run outdated code. Check
-  `ps aux | grep sidekiq`; if a process predates the deploy, kill it and
-  `sudo systemctl restart sidekiq`.
-- **Debugging:** `sudo systemctl status sidekiq`; `sudo journalctl -u sidekiq -n 30 --no-pager`.
+- Runs as the **system** unit `sidekiq-autofauna` (`/etc/systemd/system/sidekiq-autofauna.service`),
+  `User=deploy`, `WorkingDirectory=/home/deploy/autofauna/current`. It is installed by hand, not by
+  Capistrano.
+- ExecStart is `/home/deploy/.rbenv/bin/rbenv exec bundle exec sidekiq -e production -C
+  /home/deploy/autofauna/shared/config/sidekiq.yml` (rbenv isn't on systemd's PATH). The unit pins
+  no Ruby version, so a restart picks up the new release's `.ruby-version` and gems. Secrets come
+  from `EnvironmentFile=/home/deploy/autofauna/.rbenv-vars`.
+- Config: `shared/config/sidekiq.yml` (a Capistrano `linked_file`). Log (stdout and stderr):
+  `/home/deploy/autofauna/shared/log/sidekiq.log`.
+- Stop is graceful: `ExecStop` sends `TSTP` (stop fetching), then systemd sends `TERM`; Sidekiq
+  finishes or requeues in-flight jobs within `TimeoutStopSec=30`.
+
+### Restart on deploy
+
+`lib/capistrano/tasks/sidekiq.rake` runs `sidekiq:restart` after `deploy:publishing` (so also on
+`cap production deploy:rollback`):
+
+1. `sudo -n /usr/bin/systemctl restart sidekiq-autofauna`.
+2. Waits up to `:sidekiq_boot_timeout` (120 s, `config/deploy.rb`) until the unit's main process
+   has booted (its process title shows `[n of m busy]`) **and** its working directory is the
+   release `current` points to.
+3. Otherwise it prints `systemctl status` and the tail of `sidekiq.log` and fails the deploy. The
+   new release is already live for web requests at that point; fix Sidekiq, then re-run
+   `cap production sidekiq:restart`.
+
+The restart needs sudo, and `deploy` has no general passwordless sudo. The drop-in
+`config/server/sudoers-autofauna-sidekiq` allows exactly `systemctl restart sidekiq-autofauna` and
+`systemctl status sidekiq-autofauna`, nothing more. Without it, `sudo -n` fails and so does the
+deploy. Install it once (and again whenever the file changes) from a machine with this repo:
+
+```bash
+scp config/server/sudoers-autofauna-sidekiq deploy@<server>:/tmp/autofauna-sidekiq
+ssh -t <sudo-user>@<server>     # an account that has sudo; deploy doesn't
+sudo install -o root -g root -m 440 /tmp/autofauna-sidekiq /etc/sudoers.d/autofauna-sidekiq
+sudo visudo -c                  # must print "parsed OK" for every file
+rm /tmp/autofauna-sidekiq
+exit
+ssh deploy@<server> 'sudo -n /usr/bin/systemctl status sidekiq-autofauna'   # works, no prompt
+ssh deploy@<server> 'sudo -n /usr/bin/systemctl stop sidekiq-autofauna'     # still refused
+```
+
+The name in `/etc/sudoers.d/` must contain no `.` and not end in `~`, or sudo silently skips it.
+If `visudo -c` reports an error, `sudo rm /etc/sudoers.d/autofauna-sidekiq` before closing the
+session.
+
+The `capistrano-sidekiq` gem was dropped: the Capfile required it but never called
+`install_plugin`, so it defined no tasks and nothing restarted Sidekiq. Version 2.x also defaults
+to a systemd **user** unit and ignores `systemctl` failures.
+
+### The stale `sidekiq.service`
+
+`/etc/systemd/system/sidekiq.service` is an older unit (Ruby pinned to 3.2.2, logs in
+`/home/deploy/autofauna/log/`, config read from the release). It is inactive and disabled and must
+stay that way: starting it would run a second Sidekiq on the same Redis queues. Remove it:
+
+```bash
+sudo systemctl disable --now sidekiq.service   # no-op if already stopped and disabled
+sudo rm /etc/systemd/system/sidekiq.service
+sudo systemctl daemon-reload
+systemctl list-unit-files 'sidekiq*'           # only sidekiq-autofauna.service, enabled
+```
+
+### Debugging
+
+- `sudo systemctl status sidekiq-autofauna` (works for `deploy` without a password).
+- `tail -n 100 /home/deploy/autofauna/shared/log/sidekiq.log`.
+- Which release is it running? `readlink /proc/$(systemctl show -p MainPID --value
+  sidekiq-autofauna)/cwd` should equal `readlink -f /home/deploy/autofauna/current`.
 - **Rails commands on the server:** use `/home/deploy/autofauna/current`, e.g.
   `cd /home/deploy/autofauna/current && RAILS_ENV=production bin/rails db:migrate`.
 
