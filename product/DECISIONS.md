@@ -3,6 +3,7 @@
 Top-level calls, newest first. One line each: date, the call, the issue, why.
 The PM appends these; Jef can edit or reverse any of them (add a new line, don't delete).
 
+- 2026-12-13: Make "a record only references records in its own project" (and create-through-the-project) a CLAUDE.md multi-tenant invariant, landing with #141 (#140). Why: stops future work reintroducing the cross-project bug.
 - 2026-12-13: File and fix cross-project record creation in 8 controllers now, ahead of the #105 work (#140, engineer). Why: live security bug breaking the multi-tenant invariant; the sensor-onboarding screen depends on it.
 - 2026-12-13: Started agents on PR rebases (engineer), Sidekiq restart on deploy (#137, ops) and the New User Setup spec (#105, ux-designer). Why: Jef approved today's tasks; onboarding had no work under it.
 - 2026-12-13: #102 is closed by Jef by hand. Why: already decided done on 2026-12-07 (a409e78).
