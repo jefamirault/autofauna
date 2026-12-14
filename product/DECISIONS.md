@@ -3,6 +3,7 @@
 Top-level calls, newest first. One line each: date, the call, the issue, why.
 The PM appends these; Jef can edit or reverse any of them (add a new line, don't delete).
 
+- 2026-12-13: File and fix cross-project record creation in 8 controllers now, ahead of the #105 work (#140, engineer). Why: live security bug breaking the multi-tenant invariant; the sensor-onboarding screen depends on it.
 - 2026-12-13: Started agents on PR rebases (engineer), Sidekiq restart on deploy (#137, ops) and the New User Setup spec (#105, ux-designer). Why: Jef approved today's tasks; onboarding had no work under it.
 - 2026-12-13: #102 is closed by Jef by hand. Why: already decided done on 2026-12-07 (a409e78).
 - 2026-12-13: No off-site backup copy for now; backups stay on Jef's desktop (#134). Why: Jef's call; revisit with the 24.04 server move.
