@@ -48,3 +48,6 @@ bugs
 # Redis dump file
 dump.rdb
 screenshots
+
+# Claude Code agent worktrees
+/.claude/worktrees/

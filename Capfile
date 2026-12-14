@@ -40,4 +40,4 @@ require "capistrano/sidekiq"
 Dir.glob("lib/capistrano/tasks/*.rake").each { |r| import r }
 
 set :rbenv_type, :user
-set :rbenv_ruby, '3.2.2'
+set :rbenv_ruby, File.read(File.expand_path('.ruby-version', __dir__)).strip
