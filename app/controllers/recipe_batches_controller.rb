@@ -26,7 +26,7 @@ class RecipeBatchesController < ApplicationController
   end
 
   def create
-    @recipe_batch = RecipeBatch.new(recipe_batch_params)
+    @recipe_batch = current_project.recipe_batches.new(recipe_batch_params)
 
     respond_to do |format|
       if @recipe_batch.save
@@ -91,6 +91,6 @@ class RecipeBatchesController < ApplicationController
   end
 
   def recipe_batch_params
-    params.require(:recipe_batch).permit(:recipe_id, :tds, :volume, :volume_units, :mixed_on, :notes, :active, :project_id, :remaining_volume)
+    params.require(:recipe_batch).permit(:recipe_id, :tds, :volume, :volume_units, :mixed_on, :notes, :active, :remaining_volume)
   end
 end

@@ -25,7 +25,10 @@ class WateringsController < ApplicationController
 
   # GET /waterings/new
   def new
-    @watering = Watering.new plant_id: params[:plant_id], watered_at: Time.zone.now, volume: params[:volume], units: params[:units], notes: params[:notes],
+    # The prefilled plant must be one of this project's (404 otherwise), so the form never
+    # renders another tenant's plant or its moisture readings.
+    plant = current_project.plants.find(params[:plant_id]) if params[:plant_id].present?
+    @watering = Watering.new plant: plant, watered_at: Time.zone.now, volume: params[:volume], units: params[:units], notes: params[:notes],
       recipe_batch_id: params[:recipe_batch_id], recipe_id: params[:recipe_id], recipe_source_id: params[:recipe_source_id], tds: params[:tds]
 
     # Check for recent standalone moisture reading (within last hour) to pre-fill
@@ -50,7 +53,7 @@ class WateringsController < ApplicationController
 
   # POST /waterings or /waterings.json
   def create
-    @watering = Watering.new(watering_params)
+    @watering = Watering.new(scoped_watering_params)
 
     respond_to do |format|
       if @watering.save
@@ -74,7 +77,7 @@ class WateringsController < ApplicationController
   # PATCH/PUT /waterings/1 or /waterings/1.json
   def update
     respond_to do |format|
-      if @watering.update(watering_params)
+      if @watering.update(scoped_watering_params)
         enable_features_from_watering_params
         format.html { redirect_to plant_url(@watering.plant), notice: t('waterings.messages.watering_updated') }
         format.json { render :show, status: :ok, location: @watering }
@@ -105,7 +108,8 @@ class WateringsController < ApplicationController
     waterings = [waterings] if waterings.class == Hash
     waterings.each {|w| w.delete 'url'}
     requested = waterings.count
-    created = Watering.upsert_all waterings
+    waterings = importable_waterings(waterings)
+    created = waterings.any? ? Watering.upsert_all(waterings) : []
     if created.count > 0
       redirect_to waterings_path, notice: "Successully imported #{created.count} out of #{requested} watering#{requested > 1 ? 's' : ''}."
     else
@@ -128,6 +132,36 @@ class WateringsController < ApplicationController
       end
       if wp[:pre_moisture].present? || wp[:post_moisture].present?
         current_user.enable_feature!(:track_soil_moisture)
+      end
+    end
+
+    # watering_params with plant_id resolved through current_project: a plant from another
+    # project raises RecordNotFound (→ the standard not-found redirect), so a watering can't be
+    # created on — or moved to — another tenant's plant. The recipe/source/batch ids are
+    # checked against the plant's project by Watering#mix_belongs_to_plant_project.
+    def scoped_watering_params
+      attrs = watering_params
+      attrs[:plant_id] = current_project.plants.find(attrs[:plant_id]).id if attrs[:plant_id].present?
+      attrs
+    end
+
+    # Import rows go through upsert_all (no validations), so filter them here: every row must
+    # be for one of this project's plants, may only reuse an id that is new or already one of
+    # this project's waterings, and may only reference this project's recipes/sources/batches.
+    def importable_waterings(rows)
+      rows = rows.select { |w| w.is_a?(Hash) }
+      plant_ids = current_project.plants.pluck(:id).to_set
+      taken_ids = Watering.where(id: rows.filter_map { |w| w['id'] })
+                          .where.not(plant_id: plant_ids.to_a).pluck(:id).to_set
+      allowed = {
+        'recipe_id' => current_project.recipes.pluck(:id).to_set,
+        'recipe_source_id' => current_project.recipe_sources.pluck(:id).to_set,
+        'recipe_batch_id' => current_project.recipe_batches.pluck(:id).to_set
+      }
+      rows.select do |w|
+        plant_ids.include?(w['plant_id'].to_i) &&
+          !taken_ids.include?(w['id'].to_i) &&
+          allowed.all? { |key, ids| w[key].blank? || ids.include?(w[key].to_i) }
       end
     end
 

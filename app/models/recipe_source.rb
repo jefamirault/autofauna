@@ -2,6 +2,9 @@ class RecipeSource < ApplicationRecord
   belongs_to :project
   belongs_to :tank, optional: true
 
+  include ProjectScoped
+  validates_same_project :tank
+
   has_many :recipe_ingredients, dependent: :destroy
   has_many :recipes, through: :recipe_ingredients
 

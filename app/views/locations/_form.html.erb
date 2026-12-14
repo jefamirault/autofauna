@@ -11,7 +11,6 @@
     </div>
   <% end %>
 
-  <%= form.hidden_field :project_id, value: location&.project_id || current_project.id %>
 
   <% unless current_project.zones.empty? %>
     <div>

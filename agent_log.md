@@ -348,3 +348,26 @@ gem. Active Storage 8.0.5.2 raises at boot if `ruby-vips` is loaded against libv
 (no `Vips.block_untrusted`). This desktop (Ubuntu 22.04) has 8.12.1, so the app won't boot here
 until libvips is upgraded. The 439 tests pass both without `ruby-vips` and with a scratch-only shim
 that stubs `block_untrusted` (not committed). Production libvips version unverified.
+
+## 2026-12-13 — Scope create/update to the current project (#140)
+
+Security fix (live IDOR): 8 controllers permitted `:project_id` and built records with
+`Model.new(params)`, so any signed-in user could create records in another project; foreign ids
+(`zone_id`, `sensor_type_id`, `location_id`, `tank_id`, `recipe_id`, ingredient
+`recipe_source_id`, watering `plant_id`, log entry `loggable_id`) could point at another
+project's records on create and update.
+
+- Sensors, Zones, SensorTypes, Locations, Tanks, Recipes, RecipeBatches, RecipeSources: build
+  through `current_project.<assoc>.new`, `:project_id` no longer permitted, hidden form field gone.
+- New `ProjectScoped` concern (`validates_same_project :zone, …`) on Sensor, Location, Tank,
+  RecipeSource, RecipeBatch, Plant (location, recipe); RecipeIngredient checks its source against
+  the recipe's project. Error key `activerecord.errors.messages.different_project` (en + es).
+- Waterings: `plant_id` resolved through `current_project.plants` on create/update/new (foreign →
+  not-found redirect); JSON import (`upsert_all`, no validations) drops rows for foreign plants,
+  foreign watering ids or foreign recipes/sources/batches.
+- LogEntries: built on the URL's plant, author = `current_user`; `loggable_*`/`user_id` not permitted.
+- PlantsController `set_project` (`/plants?project_id=`) now requires membership before
+  switching the project cookie.
+- Tests: `test/controllers/project_scoping_test.rb` (34, 26 of them fail on main),
+  `test/models/project_scoped_test.rb` (4). Suite: 477 runs, 0 failures.
+- No `app/controllers/api` exists yet; `/transmit` was already scoped (d1fe5a9).
