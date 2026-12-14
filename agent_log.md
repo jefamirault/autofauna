@@ -348,3 +348,15 @@ gem. Active Storage 8.0.5.2 raises at boot if `ruby-vips` is loaded against libv
 (no `Vips.block_untrusted`). This desktop (Ubuntu 22.04) has 8.12.1, so the app won't boot here
 until libvips is upgraded. The 439 tests pass both without `ruby-vips` and with a scratch-only shim
 that stubs `block_untrusted` (not committed). Production libvips version unverified.
+
+## 2026-12-13 — Spec: New User Setup (#105), proposed
+
+UX designer walked sign-up → onboarding → first plant → first watering → first sensor reading in
+the code and wrote `docs/specs/issue-105-new-user-setup.md`. Findings: first watering is reachable
+but untaught (no index empty state, wizard never asks about sensors); first sensor reading is
+unreachable for a stranger (Sensors hidden behind `advanced_mode`, which no UI sets; required
+zone/sensor type; hand-typed API key; IDs only in URLs; `/transmit` 200 for every outcome).
+Security finding: sensors/zones/sensor_types `#create` trust a `project_id` param (cross-project
+create). Proposes per-step wizard with first plant + first watering, a `use_sensors` flag, a
+"Connect a sensor" screen, a data-derived Getting started checklist, and a funnel report. Five
+issue drafts (A–E) and seven open questions in the spec. Docs only; nothing filed.
