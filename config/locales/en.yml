@@ -1,4 +1,8 @@
 en:
+  activerecord:
+    errors:
+      messages:
+        different_project: "must belong to this project"
   layouts:
     application:
       current_project: "Select a Project"

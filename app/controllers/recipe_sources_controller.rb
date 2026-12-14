@@ -21,7 +21,7 @@ class RecipeSourcesController < ApplicationController
   end
 
   def create
-    @recipe_source = RecipeSource.new(recipe_source_params)
+    @recipe_source = current_project.recipe_sources.new(recipe_source_params)
 
     respond_to do |format|
       if @recipe_source.save
@@ -62,6 +62,6 @@ class RecipeSourcesController < ApplicationController
   end
 
   def recipe_source_params
-    params.require(:recipe_source).permit(:name, :tank_id, :description, :project_id, :pinned)
+    params.require(:recipe_source).permit(:name, :tank_id, :description, :pinned)
   end
 end

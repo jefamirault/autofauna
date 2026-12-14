@@ -83,7 +83,7 @@ class LocationsController < ApplicationController
 
   # POST /locations or /locations.json
   def create
-    @location = Location.new(location_params)
+    @location = current_project.locations.new(location_params)
 
     respond_to do |format|
       if @location.save
@@ -128,7 +128,7 @@ class LocationsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def location_params
-      params.expect(location: [ :zone_id, :name, :description, :project_id, :color, :picture])
+      params.expect(location: [ :zone_id, :name, :description, :color, :picture])
     end
 
     # [[record, count], …] sorted by name — AR objects hash by id, so `tally` de-dupes them.

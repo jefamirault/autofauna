@@ -295,7 +295,11 @@ class PlantsController < ApplicationController
 
     def set_project
       if params[:project_id]
-        set_current_project Project.find(params[:project_id])
+        # Switching projects (projects index links here) must not select a project the
+        # user isn't a member of: that would persist a foreign project in their cookie.
+        project = Project.find(params[:project_id])
+        raise ActiveRecord::RecordNotFound unless authorized?(current_user, :viewer, project)
+        set_current_project project
       elsif current_project.nil?
         auto_select_project(current_user)
         redirect_to new_session_path unless current_project
