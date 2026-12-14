@@ -343,3 +343,18 @@ never-watered plants; `due_on` = `date_max_watering`, `status` needs_water|sched
 overdue first. Header parsing + constant-time compare extracted into the `ApiKeyAuthentication`
 concern, now shared with `/transmit`. Docs in `docs/api-sensors.md`. Tests:
 `test/controllers/api/v1/care_due_controller_test.rb` (7); full suite 446 runs, all passing.
+
+## 2026-12-13 — Ruby 3.4 / Rails 8.0.5 security upgrade (#135)
+
+`bundle-audit` reported 179 advisories (4 Critical, 36 High) on Ruby 3.2.2 (EOL) / Rails 8.0.1.
+Branch `upgrade-ruby-rails-135`: Ruby 3.4.12 (`.ruby-version`, `Gemfile`), Rails `~> 8.0.5`
+(8.0.5.2), full `bundle update`, Bundler 4.1.2, `image_processing` 1.14 → 2.3 and `sidekiq-cron`
+1.12 → 2.4 (Gemfile pins held both back). Major bumps that came along: puma 8, ransack 6,
+minitest 6, redis 6, rubyzip 3, net-ssh 8. `bundle-audit`: no vulnerabilities.
+`Capfile` now reads `rbenv_ruby` from `.ruby-version`; `deploy.rb` lock → 3.20.1.
+
+**libvips gotcha:** image_processing 2.x no longer depends on `ruby-vips`, so it's now an explicit
+gem. Active Storage 8.0.5.2 raises at boot if `ruby-vips` is loaded against libvips < 8.13
+(no `Vips.block_untrusted`). This desktop (Ubuntu 22.04) has 8.12.1, so the app won't boot here
+until libvips is upgraded. The 439 tests pass both without `ruby-vips` and with a scratch-only shim
+that stubs `block_untrusted` (not committed). Production libvips version unverified.
