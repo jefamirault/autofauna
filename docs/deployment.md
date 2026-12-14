@@ -115,7 +115,9 @@ Postgres databases + a temp dir; needs `.env`'s dev credentials). It never touch
   render via `display_graphic` / `has_graphic?` (not the old `graphic_path` / `graphic.present?`).
 - Storage is the local Disk service; `storage` is in Capistrano `linked_dirs` so uploads survive
   deploys.
-- **Requires libvips on every box that processes variants (dev + production).**
+- **Requires libvips >= 8.13 on every box (dev + production).** Rails 8.0.5+ refuses to boot
+  with an older libvips while `ruby-vips` is bundled (it needs `Vips.block_untrusted` to fence off
+  unfuzzed loaders for user uploads). Ubuntu 22.04 apt ships 8.12, which is too old; 24.04 ships 8.15.
 
 ## Dev-environment gotchas
 
