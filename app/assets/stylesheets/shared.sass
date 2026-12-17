@@ -973,9 +973,12 @@ p.large
     color: white
     text-decoration: none
 .link.sharing-toggle
+  opacity: 0.7
   &:hover
     background: #517c68
+    opacity: 1
   &.sharing-active
+    opacity: 1
     background: #1ba562
     &:hover
       background: #1ba562
@@ -1435,6 +1438,60 @@ main.plants
       &:hover
         background: #a52f2f
 
+// Watering link: sitting period ("Sharing since", "Needed until")
+.share-period-form
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0.5rem 1rem
+  margin-top: 0.75rem
+  font-size: 0.9rem
+  .share-period-since
+    color: #5a6560
+  .share-period-until
+    display: inline-flex
+    align-items: center
+    gap: 0.4rem
+    input[type=date]
+      width: auto
+      padding: 0.25rem 0.4rem
+      font-size: 0.9rem
+  input[type=submit].share-period-save
+    width: auto
+    margin: 0
+    padding: 4px 12px
+    font-size: 0.85rem
+    background: #517c68
+    color: white
+    border: none
+    border-radius: 6px
+    cursor: pointer
+    &:hover
+      background: #1ba562
+
+// Shared watering page: schedule for whoever holds the link
+.sitter-schedule
+  .info-card-section
+    padding: 1rem 1.25rem
+  h3
+    margin: 0 0 0.5rem
+  .sitter-dates
+    margin: 0 0 0.5rem
+    padding-left: 1.4rem
+    li
+      padding: 0.15rem 0
+    .sitter-next
+      font-size: 1.1rem
+.sitter-note
+  margin: 0
+  color: #5a6560
+  font-size: 0.9rem
+.timeline-since
+  font-weight: 400
+  font-size: 0.85em
+  color: #5a6560
+  margin-left: 0.4rem
+
 .share-link-input
   flex: 1
   min-width: 0
@@ -1727,6 +1784,20 @@ main.plants
   background: linear-gradient(135deg, $brightgreen 0%, #637271 67%, $greygreen 100%)
   color: white
   height: 4.5rem
+
+  // #logoContainer's main styles are scoped to .sidebarNav, so the shared
+  // layout styles its own (otherwise the 460px icon renders full size).
+  #logoContainer
+    display: flex
+    align-items: center
+    gap: 0.6rem
+    height: 100%
+    img
+      height: 2.5rem
+      width: auto
+    #logoText
+      font-size: 1.4rem
+      font-weight: 500
 
   .login-link
     color: rgba(255, 255, 255, 0.85)

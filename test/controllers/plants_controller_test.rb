@@ -271,4 +271,24 @@ class PlantsControllerTest < ActionDispatch::IntegrationTest
         headers: { "Accept" => "text/vnd.turbo-stream.html" }
     end
   end
+
+  test "revoke and regenerate share buttons ask for confirmation" do
+    @plant.generate_share_token!
+    @plant.generate_view_share_token!
+    get plant_url(@plant)
+    assert_select "form[action='#{revoke_share_plant_path(@plant)}'][data-turbo-confirm]"
+    assert_select "form[action='#{regenerate_share_plant_path(@plant)}'][data-turbo-confirm]"
+    assert_select "form[action='#{revoke_view_share_plant_path(@plant)}'][data-turbo-confirm]"
+    assert_select "form[action='#{regenerate_view_share_plant_path(@plant)}'][data-turbo-confirm]"
+    assert_select "#sharing-toggle-#{@plant.id}", text: /Sharing On/
+  end
+
+  test "update_share sets and clears the watering link end date" do
+    @plant.generate_share_token!
+    patch update_share_plant_url(@plant), params: { share_ends_on: "2027-01-03" }, as: :turbo_stream
+    assert_response :success
+    assert_equal Date.new(2027, 1, 3), @plant.reload.share_ends_on
+    patch update_share_plant_url(@plant), params: { share_ends_on: "" }
+    assert_nil @plant.reload.share_ends_on
+  end
 end

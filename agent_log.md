@@ -384,3 +384,34 @@ New `config/server/sudoers-autofauna-sidekiq` grants `deploy` exactly `systemctl
 sidekiq-autofauna` (`visudo -cf` OK). `docs/deployment.md` now names the right unit, has install
 steps and says to remove the stale, disabled `sidekiq.service`. Pending Jef: install the sudoers
 file, remove `sidekiq.service`, then deploy. Tests: 439 green.
+
+## 2026-12-17 — Share links: fix broken shared page + glitchy sharing controls
+
+- **Shared plant page (`/shared/plants/:token`) was broken:** `#logoContainer` CSS is scoped to
+  `.sidebarNav`, so the shared layout's 460px Autofauna icon rendered full size over the content;
+  the view still used `plant-info-card/grid/section` classes removed in the show-page revamp
+  (f43f1e8). Added `.shared-header #logoContainer` styles; switched the view to `info-card*`;
+  hide blank Location/Zone/volume rows.
+- **Owner-side sharing controls:** Revoke/Regenerate used `data: { confirm: }` (ignored by Turbo)
+  → now `form: { data: { turbo_confirm: } }`. `sharing_toggle_controller` rewritten: no stale
+  `transitionend` listener (open→close fast used to spring back open), remembers closed state,
+  and no longer relabels the button "Sharing Disabled" while links are live. Button is a partial
+  (`_sharing_toggle_button`) whose label reflects server share state and is refreshed by the six
+  share turbo streams.
+- Verified in headless Chrome (guest account in dev DB); regression tests added.
+
+## 2026-12-17 — Share links: sitting period + watering schedule
+
+Decisions (Jef): optional end date on the watering link; turning a link on (or regenerating)
+starts a new sitting period.
+- Migration `20261217000001`: `plants.share_started_at`, `share_ends_on`, `view_share_started_at`
+  (live links backfilled to NOW()).
+- `Plant#generate_share_token!` / `regenerate_*` stamp the start; enabling clears `share_ends_on`.
+  `Plant#sitter_schedule` returns date windows from the next due date through `share_ends_on`
+  (or `SITTER_PREVIEW_COUNT` when unset); later windows assume watering at the window start.
+- Shared page: timeline (waterings + log entries) and last-watering notes/volume limited to the
+  sitting period; notes no longer prefilled. Watering link shows a "Watering schedule" card.
+- Owner card: "Sharing since …" + "Needed until" date (`PATCH /plants/:id/share` → `update_share`).
+- en/es strings under `plants.share`; es gained day names.
+- Dev gotcha hit: after migrating with the server running, a model class loaded before the
+  migration silently drops new columns from UPDATEs; touching the model reloads it.

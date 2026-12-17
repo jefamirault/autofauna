@@ -158,6 +158,20 @@ es:
       revoke_confirm: "¿Estás seguro? Cualquier persona con el enlace actual ya no podrá ver esta planta."
       regenerate_share: "Regenerar enlace"
       regenerate_confirm: "¿Estás seguro? Esto creará un nuevo enlace y el anterior dejará de funcionar."
+    share:
+      date_format: "%a %-d %b"
+      since: "Compartido desde %{date}"
+      away_until: "Se necesita hasta"
+      save_dates: "Guardar"
+      schedule_title: "Calendario de riego"
+      next: "Próximo"
+      today: "Hoy"
+      window: "%{from} – %{to}"
+      through_plain: "Hasta %{date}."
+      next_few: "Los próximos riegos. Las fechas cambian si riegas antes o después."
+      no_schedule: "Esta planta no tiene un calendario de riego."
+      history_since: "Desde %{date}"
+      no_history: "Todavía no hay riegos registrados."
     plant:
       water_this_plant: "Regar esta planta"
     edit:
@@ -536,6 +550,8 @@ es:
   date:
     month_names: [ ~, enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre ]
     abbr_month_names: [ ~, ene, feb, mar, abr, mayo, jun, jul, ago, sep, oct, nov, dic ]
+    day_names: [ domingo, lunes, martes, miércoles, jueves, viernes, sábado ]
+    abbr_day_names: [ dom, lun, mar, mié, jue, vie, sáb ]
     order:
       - year
       - month

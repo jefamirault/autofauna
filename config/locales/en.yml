@@ -171,6 +171,20 @@ en:
       revoke_confirm: "Are you sure? Anyone with the current link will no longer be able to view this plant."
       regenerate_share: "Regenerate"
       regenerate_confirm: "Are you sure? This will create a new link and the old one will stop working."
+    share:
+      date_format: "%a, %b %-d"
+      since: "Sharing since %{date}"
+      away_until: "Needed until"
+      save_dates: "Save"
+      schedule_title: "Watering schedule"
+      next: "Next"
+      today: "Today"
+      window: "%{from} – %{to}"
+      through_plain: "Through %{date}."
+      next_few: "The next few waterings. The dates move if you water early or late."
+      no_schedule: "No watering schedule is set for this plant."
+      history_since: "Since %{date}"
+      no_history: "No waterings logged yet."
     plant:
       water_this_plant: "Water this Plant"
     edit:

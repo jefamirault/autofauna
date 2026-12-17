@@ -1,7 +1,7 @@
 class PlantsController < ApplicationController
   before_action :authenticate
   before_action :set_project
-  before_action :set_plant, only: %i[ show edit update destroy create_share revoke_share regenerate_share create_view_share revoke_view_share regenerate_view_share snooze unsnooze ]
+  before_action :set_plant, only: %i[ show edit update destroy create_share revoke_share update_share regenerate_share create_view_share revoke_view_share regenerate_view_share snooze unsnooze ]
   before_action :authorize_viewer, only: [:index, :show]
   before_action :authorize_editor, except: [:index, :show]
 
@@ -234,6 +234,15 @@ class PlantsController < ApplicationController
     respond_to do |format|
       format.turbo_stream
       format.html { redirect_to plant_path(@plant), notice: t('plants.messages.share_revoked') }
+    end
+  end
+
+  # PATCH /plants/:id/share — set (or clear) the date the watering link's sitter is needed until.
+  def update_share
+    @plant.update!(share_ends_on: params[:share_ends_on].presence)
+    respond_to do |format|
+      format.turbo_stream { render :create_share }
+      format.html { redirect_to plant_path(@plant), notice: t('plants.messages.share_updated', default: 'Watering link updated') }
     end
   end
 

@@ -21,6 +21,36 @@ class SharedPlantsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form"
   end
 
+  test "shared page uses the current info-card styles" do
+    @plant.generate_share_token!
+    get shared_plant_url(token: @plant.share_token)
+    assert_select ".info-card .info-card-grid .info-card-section"
+  end
+
+  test "shared page only shows waterings since the link was turned on" do
+    @plant.waterings.create!(watered_at: 3.days.ago, notes: "before-the-trip")
+    @plant.generate_share_token!
+    @plant.waterings.create!(watered_at: 1.minute.from_now, notes: "sitter-watered")
+    get shared_plant_url(token: @plant.share_token)
+    assert_response :success
+    assert_includes response.body, "sitter-watered"
+    assert_not_includes response.body, "before-the-trip"
+  end
+
+  test "watering link shows the schedule through the end date" do
+    @plant.update_columns(min_watering_freq: 3, max_watering_freq: 3)
+    @plant.generate_share_token!
+    @plant.update!(share_ends_on: Time.zone.today + 9)
+    get shared_plant_url(token: @plant.share_token)
+    assert_select ".sitter-schedule .sitter-dates li", minimum: 3
+  end
+
+  test "view-only link has no watering schedule" do
+    @plant.generate_view_share_token!
+    get shared_plant_url(token: @plant.view_share_token)
+    assert_select ".sitter-schedule", count: 0
+  end
+
   # --- View-only share token ---
 
   test "valid view-only share token returns 200" do

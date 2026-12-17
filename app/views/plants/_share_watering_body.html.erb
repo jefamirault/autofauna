@@ -2,9 +2,19 @@
   <% if plant.shared? %>
     <div class="share-link-container">
       <input type="text" class="share-link-input" value="<%= shared_plant_url(plant.share_token) %>" readonly onclick="this.select()">
-      <%= button_to t('plants.show.revoke_share'), revoke_share_plant_path(plant), method: :delete, class: 'buttonLinkDanger danger', data: { confirm: t('plants.show.revoke_confirm') } %>
-      <%= button_to t('plants.show.regenerate_share'), regenerate_share_plant_path(plant), method: :post, class: 'buttonLinkDanger danger', data: { confirm: t('plants.show.regenerate_confirm') } %>
+      <%= button_to t('plants.show.revoke_share'), revoke_share_plant_path(plant), method: :delete, class: 'buttonLinkDanger danger', form: { data: { turbo_confirm: t('plants.show.revoke_confirm') } } %>
+      <%= button_to t('plants.show.regenerate_share'), regenerate_share_plant_path(plant), method: :post, class: 'buttonLinkDanger danger', form: { data: { turbo_confirm: t('plants.show.regenerate_confirm') } } %>
     </div>
+    <%= form_with url: update_share_plant_path(plant), method: :patch, class: 'share-period-form' do |f| %>
+      <% if plant.share_started_at %>
+        <span class="share-period-since"><%= t('plants.share.since', date: l(plant.share_started_at.to_date, format: t('plants.share.date_format'))) %></span>
+      <% end %>
+      <label class="share-period-until">
+        <%= t('plants.share.away_until') %>
+        <%= f.date_field :share_ends_on, value: plant.share_ends_on, min: Time.zone.today %>
+      </label>
+      <%= f.submit t('plants.share.save_dates'), class: 'share-period-save' %>
+    <% end %>
   <% else %>
     <%= button_to "🔗 #{t('plants.show.create_share_link')}", create_share_plant_path(plant), method: :post, class: 'buttonLink' %>
   <% end %>

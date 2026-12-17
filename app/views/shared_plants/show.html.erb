@@ -9,43 +9,52 @@
   <%= @plant %>
 </h1>
 
-<div id="<%= dom_id @plant %>" class="plant-info-card">
-  <div class="plant-info-grid">
-    <div class="plant-info-section watering-section <%= @plant.watering_urgency %>">
+<div id="<%= dom_id @plant %>" class="info-card">
+  <div class="info-card-grid">
+    <div class="info-card-section watering-section <%= @plant.watering_urgency %>">
       <div class="watering-text">
         <div class="watering-suggestion">
-          <%= @plant.time_until_watering_text.html_safe %> 🕐
+          🕐 <%= @plant.time_until_watering_text.html_safe %>
         </div>
         <div class="watering-history">
-          <%= t('attributes.last_watered') %> <%= time_ago(@plant.date_last_watering) || t('time.never') %>
+          ⌛ <%= t('attributes.last_watered') %> <%= time_ago(@plant.date_last_watering) || t('time.never') %>
         </div>
-        <div class="watering-details">
-          <strong class="watering-volume"><%= @plant.last_watering&.print_volume || '—' %></strong>
-          <% if @plant.last_watering&.notes.present? %>
-            <span class="watering-notes-text"><%= @plant.last_watering.notes %></span>
-          <% end %>
-        </div>
+        <% last = @plant.last_watering %>
+        <% if last && last.watered_at && last.watered_at >= @shared_since && (last.volume.present? || last.notes.present?) %>
+          <div class="watering-details">
+            <% if last.volume.present? %>
+              <strong class="watering-volume">💧 <%= last.print_volume %></strong>
+            <% end %>
+            <% if last.notes.present? %>
+              <span class="watering-notes-text">📝 <%= last.notes %></span>
+            <% end %>
+          </div>
+        <% end %>
       </div>
     </div>
 
-    <div class="plant-info-section details-section">
-      <div class="info-row">
-        <span class="label"><%= t 'attributes.location' %>:</span>
-        <span class="value"><%= @plant.location %></span>
-      </div>
-      <div class="info-row">
-        <span class="label"><%= t 'attributes.zone' %>:</span>
-        <span class="value"><%= @plant.zone %></span>
-      </div>
+    <div class="info-card-section details-section">
+      <% if @plant.location.present? %>
+        <div class="info-row">
+          <span class="label">📍 <%= t 'attributes.location' %>:</span>
+          <span class="value"><%= @plant.location %></span>
+        </div>
+      <% end %>
+      <% if @plant.zone.present? %>
+        <div class="info-row">
+          <span class="label">🌎 <%= t 'attributes.zone' %>:</span>
+          <span class="value"><%= @plant.zone %></span>
+        </div>
+      <% end %>
       <% if @plant.watering_frequency_text.present? %>
         <div class="info-row">
-          <span class="label"><%= t 'attributes.frequency' %>:</span>
+          <span class="label">⏳ <%= t 'attributes.frequency' %>:</span>
           <span class="value"><%= @plant.watering_frequency_text %></span>
         </div>
       <% end %>
       <% if @plant.container.present? %>
         <div class="info-row">
-          <span class="label"><%= t 'attributes.container' %>:</span>
+          <span class="label">🫙 <%= t 'attributes.container' %>:</span>
           <span class="value"><%= @plant.pot %></span>
         </div>
       <% end %>
@@ -54,6 +63,34 @@
 </div>
 
 <% unless @view_only %>
+  <% fmt = t('plants.share.date_format') %>
+  <% today = Time.zone.today %>
+  <section class="info-card sitter-schedule">
+    <div class="info-card-section">
+      <h3>📅 <%= t('plants.share.schedule_title') %></h3>
+      <% schedule = @plant.sitter_schedule(today: today) %>
+      <% if schedule.any? %>
+        <ol class="sitter-dates">
+          <% schedule.each_with_index do |window, i| %>
+            <li class="<%= 'sitter-next' if i.zero? %>">
+              <% if i.zero? %><strong><%= t('plants.share.next') %>:</strong><% end %>
+              <% if window.first == window.last %>
+                <%= window.first == today ? t('plants.share.today') : l(window.first, format: fmt) %>
+              <% else %>
+                <%= t('plants.share.window', from: (window.first == today ? t('plants.share.today') : l(window.first, format: fmt)), to: l(window.last, format: fmt)) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+        <p class="sitter-note">
+          <%= @plant.share_ends_on ? t('plants.share.through_plain', date: l(@plant.share_ends_on, format: fmt)) : t('plants.share.next_few') %>
+        </p>
+      <% else %>
+        <p class="sitter-note"><%= t('plants.share.no_schedule') %></p>
+      <% end %>
+    </div>
+  </section>
+
   <details class="watering-toggle" <%= 'open' if @watering&.errors&.any? %>>
     <summary class="water-icon-link <%= @plant.watering_urgency %>" aria-label="<%= t('plants.plant.water_this_plant', default: 'Water this plant') %>">
       <svg class="water-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -68,5 +105,12 @@
   </details>
 <% end %>
 
-<h3><%= t 'plants.show.timeline' %></h3>
-<%= render partial: 'shared_plants/timeline', locals: { timeline: @timeline, plant: @plant } %>
+<h3>
+  <%= t 'plants.show.timeline' %>
+  <span class="timeline-since"><%= t('plants.share.history_since', date: l(@shared_since.to_date, format: t('plants.share.date_format'))) %></span>
+</h3>
+<% if @timeline.empty? %>
+  <p class="sitter-note"><%= t('plants.share.no_history') %></p>
+<% else %>
+  <%= render partial: 'shared_plants/timeline', locals: { timeline: @timeline, plant: @plant } %>
+<% end %>

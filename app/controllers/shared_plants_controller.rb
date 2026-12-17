@@ -4,7 +4,8 @@ class SharedPlantsController < ApplicationController
 
   def show
     last = @plant.last_watering
-    @watering = Watering.new(watered_at: Time.zone.now, volume: last&.volume, units: last&.units, notes: last&.notes)
+    # Prefill amount only: notes from before the link was shared are owner history.
+    @watering = Watering.new(watered_at: Time.zone.now, volume: last&.volume, units: last&.units)
     build_timeline
     render layout: 'shared'
   end
@@ -42,10 +43,13 @@ class SharedPlantsController < ApplicationController
     render 'not_found', layout: 'shared', status: :not_found and return
   end
 
+  # Only history from the current sitting period: whoever holds the link sees
+  # what happened since it was turned on, not the plant's full record.
   def build_timeline
-    @log_entries = @plant.log_entries.reverse
+    @shared_since = (@view_only ? @plant.view_share_started_at : @plant.share_started_at) || Time.current
+    @log_entries = @plant.log_entries.where(timestamp: @shared_since..).reverse
     log_items = @log_entries.map { |entry| { type: :log_entry, date: entry.timestamp, object: entry } }
-    watering_items = @plant.waterings.map { |watering| { type: :watering, date: watering.watered_at, object: watering } }
+    watering_items = @plant.waterings.where(watered_at: @shared_since..).map { |watering| { type: :watering, date: watering.watered_at, object: watering } }
     @timeline = (log_items + watering_items).sort_by { |item| item[:date] }.reverse
     @shared_view = true
   end
