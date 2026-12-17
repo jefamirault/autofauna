@@ -26,6 +26,8 @@ Hotwire + Importmap (no Node/Webpack). Controllers register conventionally.
 | `push_notification_controller` | Push device list: inline enable/disable toggle, "This Device" detection, test button state, global toggle sync |
 | `notification_settings_controller` | Notification card: collapse/expand, frequency settings, dirty tracking, global enable/disable toggle, test button state |
 | `dynamic_header_controller` | Scroll-driven header collapse on plant/watering show/edit pages. Interpolates `--header-height`/`--graphic-opacity`/`--title-opacity`; momentum on mobile. Only activates when `--header-expanded`/`--header-collapsed` are defined. See `docs/layout-css.md` |
+| `sharing_toggle_controller` | Plant show: show/hide the share cards (Watering / Viewing link). View toggle only; the button label comes from the server (`plants/_sharing_toggle_button`, refreshed by the share turbo streams). Remembers open/closed per plant in localStorage; reads `dataset.collapsed` so a Turbo cache restore keeps its state |
+| `share_toggle_controller` | Plant show: expand/collapse one share card's body (localStorage per card) |
 | `onboarding_controller` | Multi-step onboarding wizard. See `docs/feature-flags.md` |
 
 ## Gotchas

@@ -145,7 +145,7 @@
           </div>
         <% end %>
         <% sharing_active = @plant.shared? || @plant.view_shared? %>
-        <a href="#" class="link sharing-toggle<%= ' sharing-active' if sharing_active %>" data-action="click->sharing-toggle#toggle" data-sharing-toggle-target="button" style="opacity: <%= sharing_active ? '1' : '0.7' %>"><%= sharing_active ? "🔓 Sharing Enabled" : "🔒 Sharing Disabled" %></a>
+        <%= render "plants/sharing_toggle_button", plant: @plant %>
       </div>
 
       <div class="share-cards" data-sharing-toggle-target="cards" <%= 'style="display: none;"'.html_safe unless sharing_active %>>

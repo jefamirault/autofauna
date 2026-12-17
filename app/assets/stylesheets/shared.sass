@@ -973,9 +973,12 @@ p.large
     color: white
     text-decoration: none
 .link.sharing-toggle
+  opacity: 0.7
   &:hover
     background: #517c68
+    opacity: 1
   &.sharing-active
+    opacity: 1
     background: #1ba562
     &:hover
       background: #1ba562
@@ -1435,6 +1438,53 @@ main.plants
       &:hover
         background: #a52f2f
 
+// Watering link: sitting period ("Sharing since", "Needed until")
+.share-period-form
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0.5rem 1rem
+  margin-top: 0.75rem
+  font-size: 0.9rem
+  .share-period-since
+    color: #5a6560
+  .share-period-until
+    display: inline-flex
+    align-items: center
+    gap: 0.4rem
+    input[type=date]
+      width: auto
+      padding: 0.25rem 0.4rem
+      font-size: 0.9rem
+  .share-period-saved
+    color: #1ba562
+    font-weight: 500
+  input[type=submit].share-period-save
+    width: auto
+    margin: 0
+    padding: 4px 12px
+    font-size: 0.85rem
+    background: #517c68
+    color: white
+    border: none
+    border-radius: 6px
+    cursor: pointer
+    &:hover
+      background: #1ba562
+
+// Shared plant page: schedule list + muted notes (inside .sp panels)
+.sitter-dates
+  margin: 0 0 0.5rem
+  padding-left: 1.4rem
+  li
+    padding: 0.15rem 0
+  .sitter-next
+    font-weight: 600
+.sitter-note
+  margin: 0
+  color: #5a6560
+  font-size: 0.9rem
+
 .share-link-input
   flex: 1
   min-width: 0
@@ -1728,6 +1778,20 @@ main.plants
   color: white
   height: 4.5rem
 
+  // #logoContainer's main styles are scoped to .sidebarNav, so the shared
+  // layout styles its own (otherwise the 460px icon renders full size).
+  #logoContainer
+    display: flex
+    align-items: center
+    gap: 0.6rem
+    height: 100%
+    img
+      height: 2.5rem
+      width: auto
+    #logoText
+      font-size: 1.4rem
+      font-weight: 500
+
   .login-link
     color: rgba(255, 255, 255, 0.85)
     padding: 0.5rem 1rem
@@ -1957,3 +2021,199 @@ main.plants
   display: inline-block
   vertical-align: -0.18em
   flex-shrink: 0
+
+// Shared plant page (watering / viewing link). Built for a helper on a phone:
+// photo, status and one big Water button above the fold; everything else in
+// collapsible panels. Two columns (photo left, sticky) from tablet width up.
+.shared-view .sp
+  max-width: 640px
+  margin: 0 auto
+  padding: 1rem 0 2.5rem
+  display: grid
+  grid-template-columns: 1fr
+  gap: 1rem 2.5rem
+
+  // Tablet portrait stays one column (bigger photo); landscape tablet / desktop split.
+  @media (min-width: 600px)
+    padding-top: 1.5rem
+  @media (min-width: 1000px)
+    max-width: 1120px
+    grid-template-columns: minmax(320px, 5fr) 6fr
+    align-items: start
+    padding-top: 2rem
+
+  .sp-photo
+    position: relative
+    display: flex
+    align-items: center
+    justify-content: center
+    aspect-ratio: 4 / 3
+    max-height: 36vh
+    width: 100%
+    @media (min-width: 600px)
+      max-height: 44vh
+    border-radius: 18px
+    overflow: hidden
+    background: radial-gradient(circle at 50% 40%, #f4faf5 0%, #d3e3d8 100%)
+    box-shadow: 0 2px 10px rgba(0, 54, 45, 0.12)
+    @media (min-width: 1000px)
+      aspect-ratio: 1 / 1
+      max-height: calc(100vh - 8rem)
+      position: sticky
+      top: 1.5rem
+    img
+      display: block
+    &.is-photo img
+      width: 100%
+      height: 100%
+      object-fit: cover
+    &.is-graphic img
+      width: 72%
+      height: 72%
+      object-fit: contain
+      image-rendering: pixelated
+    img.sp-photo-placeholder
+      opacity: 0.5
+
+  .sp-body
+    display: flex
+    flex-direction: column
+    gap: 0.85rem
+    min-width: 0
+
+  .sp-heading
+    .sp-name
+      margin: 0
+      font-size: clamp(1.9rem, 5.5vw, 2.8rem)
+      line-height: 1.1
+    .sp-where
+      margin: 0.3rem 0 0
+      color: #5a6560
+
+  .sp-status
+    padding: 0.9rem 1.15rem
+    border-radius: 14px
+    border-left: 5px solid $green
+    background: $lightgreen
+    p
+      margin: 0
+    .sp-status-main
+      font-size: 1.35rem
+      font-weight: 500
+      color: $darkgreen
+    .sp-status-sub
+      font-size: 1rem
+      font-weight: 400
+      color: #5a6560
+      margin-left: 0.3rem
+    .sp-status-next
+      margin-top: 0.3rem
+      color: #3d4a44
+    &.sp-status--due
+      border-left-color: #c0392b
+      background: #fbe9e7
+      .sp-status-main
+        color: #8e2a1f
+    &.sp-status--done
+      border-left-color: #1ba562
+      background: #e3f4ea
+
+  .sp-water-form
+    margin: 0
+  .sp-water-btn
+    width: 100%
+    min-height: 4.25rem
+    display: flex
+    align-items: center
+    justify-content: center
+    gap: 0.6rem
+    padding: 0.75rem 1rem
+    border: none
+    border-radius: 16px
+    background: $green
+    color: white
+    font-family: Roboto, verdana, sans-serif
+    font-size: 1.45rem
+    font-weight: 600
+    cursor: pointer
+    box-shadow: 0 3px 12px rgba(0, 77, 64, 0.3)
+    transition: background 0.12s, transform 0.08s
+    -webkit-tap-highlight-color: transparent
+    .sp-drop
+      width: 1.6rem
+      height: 1.6rem
+    &:hover
+      background: #00695a
+    &:active
+      transform: scale(0.98)
+    &:disabled
+      opacity: 0.6
+      cursor: progress
+    &.is-again
+      min-height: 3.25rem
+      background: white
+      color: $green
+      border: 2px solid $green
+      box-shadow: none
+      font-size: 1.15rem
+      &:hover
+        background: #f0f6f3
+
+  .sp-amount, .sp-hint
+    margin: -0.25rem 0 0
+    text-align: center
+    color: #3d4a44
+
+  .sp-panel
+    background: white
+    border: 1px solid #dbe4df
+    border-radius: 14px
+    > summary
+      display: flex
+      align-items: center
+      gap: 0.4rem
+      min-height: 3rem
+      padding: 0 1.1rem
+      font-weight: 600
+      cursor: pointer
+      list-style: none
+      user-select: none
+      &::-webkit-details-marker
+        display: none
+      &::after
+        content: "▾"
+        margin-left: auto
+        color: #7a8a82
+        transition: transform 0.12s
+    &[open] > summary::after
+      transform: rotate(180deg)
+    .sp-count
+      font-weight: 400
+      color: #7a8a82
+      font-size: 0.9em
+    .sp-panel-body
+      padding: 0 1.1rem 1rem
+
+  .sp-facts .info-row
+    display: flex
+    justify-content: space-between
+    gap: 1rem
+    padding: 0.45rem 0
+    border-bottom: 1px solid #edf1ef
+    &:last-child
+      border-bottom: none
+    .label
+      font-weight: 500
+
+  .sp-form
+    form > div
+      margin-bottom: 0.75rem
+    input, select, textarea
+      width: 100%
+      box-sizing: border-box
+    .saveButton
+      width: 100%
+      padding: 0.9rem 1rem
+
+  .timeline
+    width: 100%

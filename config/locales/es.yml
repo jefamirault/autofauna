@@ -158,6 +158,18 @@ es:
       revoke_confirm: "¿Estás seguro? Cualquier persona con el enlace actual ya no podrá ver esta planta."
       regenerate_share: "Regenerar enlace"
       regenerate_confirm: "¿Estás seguro? Esto creará un nuevo enlace y el anterior dejará de funcionar."
+    share:
+      date_format: "%a %-d %b"
+      time_format: "%H:%M"
+      since: "Compartido desde %{date}"
+      away_until: "Se necesita hasta"
+      save_dates: "Guardar"
+      saved: "Guardado"
+      today: "Hoy"
+      window: "%{from} – %{to}"
+      next_few: "Los próximos riegos. Las fechas cambian si riegas antes o después."
+      no_schedule: "Esta planta no tiene un calendario de riego."
+      no_history: "Todavía no hay riegos registrados."
     plant:
       water_this_plant: "Regar esta planta"
     edit:
@@ -513,6 +525,22 @@ es:
   shared_plants:
     not_found_message: "Este enlace no parece funcionar."
     not_found_contact: "Por favor, contacta al propietario de la planta para obtener ayuda."
+    water_now: "Regar ahora"
+    amount: "Cantidad"
+    water_again: "Regar otra vez"
+    water_again_confirm: "Esta planta ya se regó hoy a las %{time}. ¿Registrar otro riego?"
+    watered_today: "Regada hoy"
+    watered_at: "a las %{time}"
+    next_due: "Próximo: %{date}"
+    give_about: "Dale unos %{amount}"
+    watered_notice: "¡Regada! Gracias."
+    add_details: "Regar con cantidad o una nota"
+    save_watering: "Guardar riego"
+    schedule_through: "Calendario de riego, hasta %{date}"
+    schedule: "Calendario de riego"
+    details: "Sobre esta planta"
+    history: "Historial desde %{date}"
+    view_only_hint: "Este enlace es solo para ver."
   guest:
     try_without_signing_up: "Continuar como invitado"
     banner_message: "Estás usando una cuenta de invitado."
@@ -536,6 +564,8 @@ es:
   date:
     month_names: [ ~, enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre ]
     abbr_month_names: [ ~, ene, feb, mar, abr, mayo, jun, jul, ago, sep, oct, nov, dic ]
+    day_names: [ domingo, lunes, martes, miércoles, jueves, viernes, sábado ]
+    abbr_day_names: [ dom, lun, mar, mié, jue, vie, sáb ]
     order:
       - year
       - month

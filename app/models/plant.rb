@@ -59,12 +59,12 @@ class Plant < ApplicationRecord
     label
   end
 
+  # Turning a link on (or regenerating it) starts a new sitting period: the
+  # shared page only shows history since share_started_at.
   def generate_share_token!
-    if share_token.nil?
-      update!(share_token: SecureRandom.urlsafe_base64(16), share_enabled: true)
-    else
-      update!(share_enabled: true)
-    end
+    return if shared?
+    update!(share_token: share_token || SecureRandom.urlsafe_base64(16), share_enabled: true,
+            share_started_at: Time.current, share_ends_on: nil)
   end
 
   def revoke_share_token!
@@ -72,7 +72,36 @@ class Plant < ApplicationRecord
   end
 
   def regenerate_share_token!
-    update!(share_token: SecureRandom.urlsafe_base64(16), share_enabled: true)
+    update!(share_token: SecureRandom.urlsafe_base64(16), share_enabled: true,
+            share_started_at: Time.current, share_ends_on: nil)
+  end
+
+  SITTER_PREVIEW_COUNT = 3
+  SITTER_MAX_ENTRIES = 60
+
+  # Upcoming watering windows for whoever holds the watering link, from the next
+  # due date through share_ends_on (or the next few when no end date is set).
+  # Each entry is a Range of dates; a single-day range when min == max frequency.
+  # Later windows assume the plant is watered at the start of the previous one.
+  def sitter_schedule(today: Time.zone.today)
+    return [] unless min_watering_freq.to_i.positive?
+    min = min_watering_freq
+    max = [max_watering_freq || min, min].max
+
+    from = date_last_watering ? date_last_watering + min : today
+    to   = date_last_watering ? date_last_watering + max : today
+    from = today if from < today
+    to   = today if to < today
+
+    windows = []
+    loop do
+      break if share_ends_on ? from > share_ends_on : windows.size >= SITTER_PREVIEW_COUNT
+      break if windows.size >= SITTER_MAX_ENTRIES
+      windows << (from..to)
+      from += min
+      to = from + (max - min)
+    end
+    windows
   end
 
   def shared?
@@ -243,11 +272,9 @@ class Plant < ApplicationRecord
   end
 
   def generate_view_share_token!
-    if view_share_token.nil?
-      update!(view_share_token: SecureRandom.urlsafe_base64(16), view_share_enabled: true)
-    else
-      update!(view_share_enabled: true)
-    end
+    return if view_shared?
+    update!(view_share_token: view_share_token || SecureRandom.urlsafe_base64(16), view_share_enabled: true,
+            view_share_started_at: Time.current)
   end
 
   def revoke_view_share_token!
@@ -255,7 +282,7 @@ class Plant < ApplicationRecord
   end
 
   def regenerate_view_share_token!
-    update!(view_share_token: SecureRandom.urlsafe_base64(16), view_share_enabled: true)
+    update!(view_share_token: SecureRandom.urlsafe_base64(16), view_share_enabled: true, view_share_started_at: Time.current)
   end
 
   def view_shared?
