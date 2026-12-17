@@ -9,7 +9,9 @@
   watered_today = last_in_period && last_in_period.watered_at.to_date == today
   schedule = @view_only ? [] : @plant.sitter_schedule(today: today)
   next_window = schedule.first
-  amount = last&.volume.present? ? "#{'%g' % last.volume} #{last.units}" : nil
+  amount = last&.volume.present? ? [format('%g', last.volume), last.units].compact_blank.join(' ') : nil
+  scheduled = @plant.min_watering_freq.to_i.positive?
+  has_facts = @plant.watering_frequency_text.present? || amount || @plant.location.present? || @plant.zone.present? || @plant.pot.present?
   status = watered_today ? :done : (@plant.watering_urgency == :needs_water ? :due : :later)
   date_label = ->(d) { d == today ? t('plants.share.today') : l(d, format: fmt) }
 %>
@@ -35,8 +37,10 @@
       <% if watered_today %>
         <p class="sp-status-main">✅ <%= t('shared_plants.watered_today') %>
           <span class="sp-status-sub"><%= t('shared_plants.watered_at', time: last_in_period.watered_at.strftime(t('plants.share.time_format'))) %></span></p>
-      <% elsif @plant.min_watering_freq %>
+      <% elsif scheduled %>
         <p class="sp-status-main"><%= @plant.time_until_watering_text.html_safe %></p>
+      <% else %>
+        <p class="sp-status-next"><%= t('plants.share.no_schedule') %></p>
       <% end %>
       <% if next_window && (watered_today || next_window.first > today) %>
         <p class="sp-status-next">
@@ -92,6 +96,7 @@
       <% end %>
     <% end %>
 
+    <% if has_facts %>
     <details class="sp-panel">
       <summary>🌿 <%= t('shared_plants.details') %></summary>
       <div class="sp-panel-body sp-facts">
@@ -112,6 +117,7 @@
         <% end %>
       </div>
     </details>
+    <% end %>
 
     <details class="sp-panel" <%= 'open' if @view_only %>>
       <summary>🕐 <%= t('shared_plants.history', date: l(@shared_since.to_date, format: fmt)) %> <span class="sp-count"><%= @timeline.size %></span></summary>

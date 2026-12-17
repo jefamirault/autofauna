@@ -287,8 +287,16 @@ class PlantsControllerTest < ActionDispatch::IntegrationTest
     @plant.generate_share_token!
     patch update_share_plant_url(@plant), params: { share_ends_on: "2027-01-03" }, as: :turbo_stream
     assert_response :success
+    assert_includes response.body, "share-period-saved"
     assert_equal Date.new(2027, 1, 3), @plant.reload.share_ends_on
     patch update_share_plant_url(@plant), params: { share_ends_on: "" }
     assert_nil @plant.reload.share_ends_on
+  end
+
+  test "update_share cannot touch another project's plant" do
+    other = plants(:plant_p2)
+    other.generate_share_token!
+    patch update_share_plant_url(other), params: { share_ends_on: "2027-01-03" }
+    assert_nil other.reload.share_ends_on
   end
 end

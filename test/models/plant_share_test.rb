@@ -31,11 +31,13 @@ class PlantShareTest < ActiveSupport::TestCase
     end
   end
 
-  test "regenerating starts a new period" do
+  test "regenerating starts a new period and clears the old end date" do
     @plant.generate_share_token!
+    @plant.update!(share_ends_on: @today + 3)
     travel 1.hour do
       @plant.regenerate_share_token!
       assert_in_delta Time.current, @plant.share_started_at, 1.second
+      assert_nil @plant.share_ends_on
     end
   end
 

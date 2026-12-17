@@ -83,6 +83,25 @@ class SharedPlantsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".sp-water-btn", count: 0
   end
 
+  test "unscheduled plant says so instead of an empty status card" do
+    @plant.update_columns(min_watering_freq: nil, max_watering_freq: nil)
+    @plant.generate_share_token!
+    get shared_plant_url(token: @plant.share_token)
+    assert_select ".sp-status", text: /#{I18n.t('plants.share.no_schedule')}/
+  end
+
+  test "detailed form watering in the same minute the link started still counts" do
+    travel_to Time.zone.local(2026, 12, 17, 15, 41, 30) do
+      @plant.generate_share_token!
+      travel 15.seconds
+      post shared_plant_waterings_url(token: @plant.share_token),
+           params: { watering: { watered_at: "2026-12-17T15:41", notes: "same-minute-note" } }
+      follow_redirect!
+      assert_includes response.body, "same-minute-note"
+      assert_select ".sp-status--done"
+    end
+  end
+
   # --- View-only share token ---
 
   test "valid view-only share token returns 200" do

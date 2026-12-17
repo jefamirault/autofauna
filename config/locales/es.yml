@@ -164,7 +164,7 @@ es:
       since: "Compartido desde %{date}"
       away_until: "Se necesita hasta"
       save_dates: "Guardar"
-      next: "Próximo"
+      saved: "Guardado"
       today: "Hoy"
       window: "%{from} – %{to}"
       next_few: "Los próximos riegos. Las fechas cambian si riegas antes o después."

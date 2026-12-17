@@ -46,7 +46,9 @@ class SharedPlantsController < ApplicationController
   # Only history from the current sitting period: whoever holds the link sees
   # what happened since it was turned on, not the plant's full record.
   def build_timeline
-    @shared_since = (@view_only ? @plant.view_share_started_at : @plant.share_started_at) || Time.current
+    # Minute precision: the watering form's time field drops seconds, so a watering
+    # logged in the same minute the link was turned on must still count.
+    @shared_since = ((@view_only ? @plant.view_share_started_at : @plant.share_started_at) || Time.current).beginning_of_minute
     @log_entries = @plant.log_entries.where(timestamp: @shared_since..).reverse
     log_items = @log_entries.map { |entry| { type: :log_entry, date: entry.timestamp, object: entry } }
     watering_items = @plant.waterings.where(watered_at: @shared_since..).map { |watering| { type: :watering, date: watering.watered_at, object: watering } }

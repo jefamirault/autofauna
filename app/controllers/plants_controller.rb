@@ -241,7 +241,7 @@ class PlantsController < ApplicationController
   def update_share
     @plant.update!(share_ends_on: params[:share_ends_on].presence)
     respond_to do |format|
-      format.turbo_stream { render :create_share }
+      format.turbo_stream
       format.html { redirect_to plant_path(@plant), notice: t('plants.messages.share_updated', default: 'Watering link updated') }
     end
   end

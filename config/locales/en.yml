@@ -177,7 +177,7 @@ en:
       since: "Sharing since %{date}"
       away_until: "Needed until"
       save_dates: "Save"
-      next: "Next"
+      saved: "Saved"
       today: "Today"
       window: "%{from} – %{to}"
       next_few: "The next few waterings. The dates move if you water early or late."

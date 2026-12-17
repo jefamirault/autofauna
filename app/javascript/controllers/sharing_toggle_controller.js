@@ -16,12 +16,16 @@ export default class extends Controller {
   connect() {
     const cards = this.cardsTarget
     const saved = localStorage.getItem(this.storageKey)
-    const open = saved === null ? cards.style.display !== "none" : saved === "true"
+    // A Turbo cache restore brings back the DOM as we left it (display cleared,
+    // dataset.collapsed set), so read both markers for the server/default state.
+    const serverOpen = cards.style.display !== "none" && cards.dataset.collapsed !== "true"
+    const open = saved === null ? serverOpen : saved === "true"
 
+    cards.style.transition = ""
     cards.style.display = ""
     cards.style.overflow = "hidden"
     if (open) {
-      cards.style.height = "auto"
+      this._applyOpen(cards)
     } else {
       this._applyCollapsed(cards)
     }
@@ -29,6 +33,10 @@ export default class extends Controller {
     requestAnimationFrame(() => {
       cards.style.transition = "height 0.12s ease, opacity 0.12s ease, margin-top 0.12s ease, padding-top 0.12s ease, border-top-width 0.12s ease"
     })
+  }
+
+  disconnect() {
+    this._clearPending(this.cardsTarget)
   }
 
   toggle(event) {
@@ -56,6 +64,15 @@ export default class extends Controller {
       this._applyCollapsed(cards)
     }
     localStorage.setItem(this.storageKey, String(collapsed))
+  }
+
+  _applyOpen(cards) {
+    delete cards.dataset.collapsed
+    cards.style.height = "auto"
+    cards.style.opacity = ""
+    cards.style.marginTop = ""
+    cards.style.paddingTop = ""
+    cards.style.borderTopWidth = ""
   }
 
   _applyCollapsed(cards) {

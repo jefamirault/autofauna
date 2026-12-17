@@ -72,7 +72,8 @@ class Plant < ApplicationRecord
   end
 
   def regenerate_share_token!
-    update!(share_token: SecureRandom.urlsafe_base64(16), share_enabled: true, share_started_at: Time.current)
+    update!(share_token: SecureRandom.urlsafe_base64(16), share_enabled: true,
+            share_started_at: Time.current, share_ends_on: nil)
   end
 
   SITTER_PREVIEW_COUNT = 3
