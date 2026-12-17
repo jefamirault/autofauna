@@ -21,10 +21,41 @@ class SharedPlantsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form"
   end
 
-  test "shared page uses the current info-card styles" do
+  test "watering link leads with the photo and one Water button" do
     @plant.generate_share_token!
     get shared_plant_url(token: @plant.share_token)
-    assert_select ".info-card .info-card-grid .info-card-section"
+    assert_select ".sp .sp-photo"
+    assert_select "form.sp-water-form[action='#{shared_plant_waterings_path(token: @plant.share_token)}'] button.sp-water-btn", 1
+    assert_select "form.sp-water-form[data-turbo-confirm]", 0
+  end
+
+  test "one tap waters now, carrying only the amount forward" do
+    @plant.waterings.create!(watered_at: 2.days.ago, volume: 2, units: "cups", notes: "owner note")
+    @plant.generate_share_token!
+    assert_difference -> { @plant.waterings.count }, 1 do
+      post shared_plant_waterings_url(token: @plant.share_token)
+    end
+    assert_redirected_to shared_plant_path(token: @plant.share_token)
+    w = @plant.waterings.reorder(:created_at).last
+    assert_in_delta Time.current, w.watered_at, 5.seconds
+    assert_equal 2, w.volume
+    assert_equal "cups", w.units
+    assert_nil w.notes
+  end
+
+  test "after watering today the button asks before logging another" do
+    @plant.generate_share_token!
+    post shared_plant_waterings_url(token: @plant.share_token)
+    get shared_plant_url(token: @plant.share_token)
+    assert_select ".sp-status--done"
+    assert_select "form.sp-water-form[data-turbo-confirm] button.sp-water-btn.is-again"
+  end
+
+  test "view-only link cannot water by one tap" do
+    @plant.generate_view_share_token!
+    assert_no_difference -> { Watering.count } do
+      post shared_plant_waterings_url(token: @plant.view_share_token)
+    end
   end
 
   test "shared page only shows waterings since the link was turned on" do
@@ -42,13 +73,14 @@ class SharedPlantsControllerTest < ActionDispatch::IntegrationTest
     @plant.generate_share_token!
     @plant.update!(share_ends_on: Time.zone.today + 9)
     get shared_plant_url(token: @plant.share_token)
-    assert_select ".sitter-schedule .sitter-dates li", minimum: 3
+    assert_select ".sitter-dates li", minimum: 3
   end
 
-  test "view-only link has no watering schedule" do
+  test "view-only link has no watering schedule or Water button" do
     @plant.generate_view_share_token!
     get shared_plant_url(token: @plant.view_share_token)
-    assert_select ".sitter-schedule", count: 0
+    assert_select ".sitter-dates", count: 0
+    assert_select ".sp-water-btn", count: 0
   end
 
   # --- View-only share token ---

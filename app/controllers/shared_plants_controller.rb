@@ -14,10 +14,10 @@ class SharedPlantsController < ApplicationController
     if @view_only
       redirect_to shared_plant_path(token: params[:token]), alert: "View-only access" and return
     end
-    @watering = @plant.waterings.new(shared_watering_params)
+    @watering = @plant.waterings.new(params[:watering].present? ? shared_watering_params : quick_watering_attrs)
 
     if @watering.save
-      redirect_to shared_plant_path(token: @plant.share_token), notice: t('waterings.messages.create_success')
+      redirect_to shared_plant_path(token: @plant.share_token), notice: t('shared_plants.watered_notice')
     else
       build_timeline
       render :show, layout: 'shared', status: :unprocessable_entity
@@ -52,6 +52,13 @@ class SharedPlantsController < ApplicationController
     watering_items = @plant.waterings.where(watered_at: @shared_since..).map { |watering| { type: :watering, date: watering.watered_at, object: watering } }
     @timeline = (log_items + watering_items).sort_by { |item| item[:date] }.reverse
     @shared_view = true
+  end
+
+  # One tap on "Water now": record the time, and carry forward only the amount.
+  # Notes, fertilizer recipe and TDS are the owner's and would misdescribe this watering.
+  def quick_watering_attrs
+    last = @plant.last_watering
+    { watered_at: Time.current, volume: last&.volume, units: last&.units }
   end
 
   def shared_watering_params

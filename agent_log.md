@@ -415,3 +415,17 @@ starts a new sitting period.
 - en/es strings under `plants.share`; es gained day names.
 - Dev gotcha hit: after migrating with the server running, a model class loaded before the
   migration silently drops new columns from UPDATEs; touching the model reloads it.
+
+## 2026-12-17 — Shared plant page redesign (PR, Gemini reviewing)
+
+Goal (Jef): a helper opens the link and taps Water; more info is findable but out of the way;
+plant picture prominent; works on phone, iPad, desktop.
+- `shared_plants/show` rebuilt as `.sp`: big photo (custom photo cover / pixel graphic contain,
+  `placeholder.png` fallback), name + location, status card (due / later / watered today +
+  next date + frequency), one full-width **Water now** button (one tap, `POST` with no params),
+  then collapsible panels: water with amount/note, schedule, about this plant, history.
+- One tap records `watered_at: now` + last volume/units only (owner notes/recipe/TDS would
+  misdescribe the helper's watering). After watering today the button becomes "Water again"
+  with a Turbo confirm (also on the detailed form).
+- Layout: one column ≤999px (photo up to 44vh on tablets), two columns ≥1000px with sticky photo.
+- Checked at 390×844, 820×1180, 1180×820, 1440×900, en + es, view-only.
