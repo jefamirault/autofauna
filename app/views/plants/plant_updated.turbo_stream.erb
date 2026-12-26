@@ -1,0 +1,7 @@
+<%# Updates every rendering of a plant card (triple-rendered) plus its show view. %>
+<%= turbo_stream.replace_all "##{dom_id(@plant)}" do %>
+  <%= render "plants/plant_row", plant: @plant %>
+<% end %>
+<%= turbo_stream.replace dom_id(@plant, :show) do %>
+  <%= render @plant %>
+<% end %>

@@ -61,11 +61,17 @@ module PlantsHelper
   # Inline custom properties for the plant card's watering-window gauge.
   # The track runs from the last watering to the max due date — or to today when
   # overdue, so the fill visibly overshoots the min→max window band.
-  def watering_gauge_style(plant)
-    return nil unless plant.date_last_watering && plant.min_watering_freq.present? && plant.max_watering_freq.present?
+  # Hidden for non-actively-tracked plants (they show simple care instructions instead).
+  def watering_gauge_style(plant, session_count: nil)
+    return nil unless plant.actively_tracked?
+    if plant.tracking? && plant.tracking_started_at.present? && plant.session_waterings_count(session_count) == 0
+      return nil
+    end
+    ref = plant.effective_last_watering_date
+    return nil unless ref && plant.min_watering_freq.present? && plant.max_watering_freq.present?
     return nil unless plant.max_watering_freq.positive?
 
-    elapsed = (Time.zone.now.to_date - plant.date_last_watering.to_date).to_i
+    elapsed = (Time.zone.now.to_date - ref.to_date).to_i
     return nil if elapsed.negative?
 
     total = [elapsed, plant.max_watering_freq].max.to_f
@@ -88,7 +94,10 @@ module PlantsHelper
       groups: plant.plant_groups.map(&:name),
       pot: plant.pot,
       status: urgency,
-      snoozed: plant.snoozed?
+      snoozed: plant.snoozed?,
+      tracking_state: plant.tracking_state,
+      actively_tracked: plant.actively_tracked?,
+      needs_baseline: plant.needs_baseline?
     })
   end
 end

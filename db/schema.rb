@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_17_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -213,8 +213,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_17_000001) do
     t.datetime "share_started_at"
     t.date "share_ends_on"
     t.datetime "view_share_started_at"
+    t.integer "tracking_state", default: 0, null: false
+    t.datetime "tracking_started_at"
+    t.datetime "baseline_established_at"
+    t.date "caught_up_on"
     t.index ["last_watering_id"], name: "index_plants_on_last_watering_id"
     t.index ["location_id"], name: "index_plants_on_location_id"
+    t.index ["project_id", "tracking_state"], name: "index_plants_on_project_id_and_tracking_state"
     t.index ["recipe_id"], name: "index_plants_on_recipe_id"
     t.index ["share_token"], name: "index_plants_on_share_token", unique: true
     t.index ["view_share_token"], name: "index_plants_on_view_share_token", unique: true
@@ -229,6 +234,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_17_000001) do
     t.datetime "updated_at", null: false
     t.string "api_key"
     t.integer "moisture_measurement_type", default: 0, null: false
+    t.integer "tracking_mode", default: 0, null: false
+    t.integer "tracking_batch_size", default: 5, null: false
+    t.integer "baseline_waterings_required", default: 3, null: false
+    t.integer "baseline_refresh_days", default: 90, null: false
     t.index ["moisture_measurement_type"], name: "index_projects_on_moisture_measurement_type"
   end
 

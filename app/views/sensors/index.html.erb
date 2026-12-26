@@ -1,6 +1,15 @@
-<% content_for :title, 'Sensors' %>
-<h1>Sensors</h1>
+<% content_for :title, t('layouts.application.sensors') %>
 
-<%= render 'sensors', sensors: @sensors %>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-sensors">
+  <%= render "shared/index_toolbar",
+      title: t('layouts.application.sensors'),
+      count: @sensors.size,
+      new_path: new_sensor_path,
+      new_label: t('shared.index.new_sensor') %>
 
-<%= link_to "➕ New Sensor", new_sensor_path, class: 'link' %>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @sensors.each do |sensor| %>
+      <%= render sensor %>
+    <% end %>
+  </div>
+</div>

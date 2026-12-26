@@ -1,15 +1,21 @@
-<% content_for :title, "Zones" %>
+<% content_for :title, t('.zones') %>
 
-<h1>
-  <%= link_to t('.locations'), locations_path, class: 'breadcrumb' %>
-  <%= icon 'chevron-right', variant: 'mini', class: 'breadcrumb' %>
-  <%= t '.zones' %>
-</h1>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-zones">
+  <%= render "shared/index_toolbar",
+      title_html: safe_join([
+        link_to(t('.locations'), locations_path, class: 'breadcrumb'),
+        " ",
+        icon('chevron-right', variant: 'mini', class: 'breadcrumb'),
+        " ",
+        t('.zones')
+      ]),
+      count: @zones.size,
+      new_path: new_zone_path,
+      new_label: t('shared.index.new_zone') %>
 
-<div class="resource-cards">
-  <% @zones.each do |zone| %>
-    <%= render zone %>
-  <% end %>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @zones.each do |zone| %>
+      <%= render zone %>
+    <% end %>
+  </div>
 </div>
-
-<%= link_to "➕ New Zone", new_zone_path, class: 'link' %>

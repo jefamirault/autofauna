@@ -13,6 +13,11 @@
           if (shouldMinimize) {
             document.documentElement.classList.add('sidebarMinimized');
           }
+          var plantView = localStorage.getItem('plant-index-view');
+          if (plantView !== 'cards' && plantView !== 'list') plantView = 'gallery';
+          document.documentElement.classList.add('plant-view-' + plantView);
+          var plantDensity = localStorage.getItem('plant-index-density') === 'comfortable' ? 'comfortable' : 'compact';
+          document.documentElement.classList.add('plant-density-' + plantDensity);
           // Disable transitions until JS loads
           document.documentElement.classList.add('no-transition');
         } catch (e) {}

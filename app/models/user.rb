@@ -93,10 +93,19 @@ class User < ApplicationRecord
 
   def plants_needing_water
     project_ids = projects.pluck(:id) + collaborations.pluck(:project_id)
-    Plant.where(project_id: project_ids, archived: false)
+    Plant.joins(:project)
+      .where(project_id: project_ids, archived: false)
       .where.not(date_sort_watering: nil)
       .where("date_sort_watering <= ?", Date.current)
       .where("snoozed_until IS NULL OR snoozed_until <= ?", Time.current)
+      .where(
+        "projects.tracking_mode = :track_all OR " \
+        "(projects.tracking_mode IN (:selective) AND plants.tracking_state = :tracking AND " \
+        "(plants.tracking_started_at IS NULL OR plants.date_last_watering >= CAST(plants.tracking_started_at AS date)))",
+        track_all: Project.tracking_modes[:track_all],
+        selective: [Project.tracking_modes[:baseline_rotation], Project.tracking_modes[:manual_select]],
+        tracking: Plant.tracking_states[:tracking]
+      )
   end
 
   def should_send_notification?(channel)

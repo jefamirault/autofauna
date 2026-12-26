@@ -5,3 +5,12 @@
 Addressed review of c4d742c: regenerate clears end date; minute-precision period start;
 unscheduled status text; sharing toggle survives Turbo cache restore; "Saved" cue on end date;
 cross-project test; shared.sass CRLF restored; log rotated.
+
+## 2026-12-26 — Plants UI/UX revamp & auto-tracking plan (Gemini)
+
+Plan for `plants-ui-revamp-and-auto-tracking`:
+1. Schema & models: project-level `tracking_mode` (`track_all`, `baseline_rotation`, `manual_select`, `instructions_only`), `tracking_batch_size`, `baseline_waterings_required`, `baseline_refresh_days`; plant-level `tracking_state` (`untracked`, `tracking`, `baselined`), `tracking_started_at`, `baseline_established_at`, `caught_up_on`. Catch-up (`mark_up_to_date!`), baseline calibration from distinct session watering dates, rotation suggestions, bilingual `watering_instruction_text` ("Water 1x/week", "Water every 10 days", "Water every 2-3 weeks"), and notification filtering in `User#plants_needing_water`.
+2. Controller & routes: project-scoped catch-up, start/stop tracking (single + bulk), and tracking settings actions; N+1-free session counts; search flags (`is:tracking`, `is:baselined`, `is:untracked`, `is:needs_baseline`).
+3. Plants index UI/UX revamp: photo-first Gallery view as default (image + #uid + title, click-to-expand details inline, 1-tap water drop), plus Detailed Cards and List views, density control, and collapsible tracking/catch-up/calibration bar.
+4. Standardize similar index pages (Archive, Locations, Plant Groups, Tanks, Recipes, Recipe Sources, Recipe Batches, Sensors, Sensor Types, Zones) with shared toolbar + Grid/List view switcher + unified `.resource-card` system.
+5. Bilingual en/es locales, docs updates, and full Minitest + Node JS test coverage.

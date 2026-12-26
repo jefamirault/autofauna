@@ -1133,41 +1133,219 @@ table.timeline
     div
       margin: 2px 0
 
-// Generic resource index cards
+// Standardized resource index toolbar & cards (modeled after Plants index)
+.resource-index-page
+  padding: 0 0.25rem
+
+.index-toolbar
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 0.75rem
+  flex-wrap: wrap
+  padding: 0.35rem 0.5rem 0.85rem
+
+.index-toolbar-heading
+  min-width: 0
+
+.index-toolbar-title
+  margin: 0
+  padding: 0 !important
+  font-size: 1.45rem
+  font-weight: 500
+  color: #1C2B29
+  display: flex
+  align-items: baseline
+  gap: 0.4rem
+  flex-wrap: wrap
+
+.index-toolbar-count
+  font-size: 0.95rem
+  font-weight: 400
+  color: #566764
+
+.index-toolbar-subtitle
+  margin: 0.25rem 0 0
+  font-size: 0.9rem
+  color: #566764
+
+.index-toolbar-actions
+  display: flex
+  align-items: center
+  gap: 0.5rem
+  flex-wrap: wrap
+  margin-left: auto
+
+.index-primary-btn
+  display: inline-flex
+  align-items: center
+  gap: 0.3rem
+  padding: 0.45rem 0.95rem
+  border-radius: 999px
+  background: $green
+  color: white !important
+  font-size: 0.9rem
+  font-weight: 500
+  text-decoration: none !important
+  white-space: nowrap
+  transition: background 0.14s ease
+  &:hover
+    background: $darkgreen
+    text-decoration: none !important
+
+.index-secondary-btn
+  display: inline-flex
+  align-items: center
+  gap: 0.3rem
+  padding: 0.42rem 0.8rem
+  border-radius: 999px
+  background: $lightblue
+  color: $blue !important
+  font-size: 0.88rem
+  font-weight: 500
+  text-decoration: none !important
+  white-space: nowrap
+  &:hover
+    background: rgba(14, 72, 123, 0.18)
+
+.index-section-heading
+  font-size: 1.05rem
+  font-weight: 600
+  color: #3a4c49
+  margin: 1rem 0.5rem 0.5rem
+
+.index-footer-card
+  margin-top: 1.25rem
+
+// Generic resource index cards (supports Grid and List modes via index-view controller)
 .resource-cards
   display: flex
   flex-direction: column
   gap: 0.5rem
+  padding: 0 0.5rem
+
+  &.is-grid
+    display: grid
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr))
+    gap: 0.75rem
+    align-items: stretch
+
+  &.is-list
+    display: flex
+    flex-direction: column
+    gap: 0.4rem
 
 .resource-card
-  display: block
-  background: $lightblue
-  border-left: 4px solid $blue
-  border-radius: 8px
-  padding: 0.75rem 1rem
+  --card-accent: #{$blue}
+  display: flex
+  flex-direction: column
+  justify-content: center
+  background: linear-gradient(105deg, color-mix(in srgb, var(--card-accent) 11%, transparent) 0%, rgba(255, 255, 255, 0) 48%), #fdfdfc
+  border: 1px solid color-mix(in srgb, var(--card-accent) 18%, transparent)
+  border-left: 4px solid var(--card-accent)
+  border-radius: 10px
+  padding: 0.75rem 0.95rem
   text-decoration: none
   color: inherit
+  min-width: 0
+  transition: border-color 0.14s ease, box-shadow 0.14s ease
   &:hover
-    filter: brightness(0.95)
+    border-color: color-mix(in srgb, var(--card-accent) 44%, transparent)
+    box-shadow: 0 3px 10px rgba(20, 45, 35, 0.08)
     text-decoration: none
+  &.is-muted
+    opacity: 0.72
+  .resource-card-body
+    min-width: 0
+    flex: 1
   .resource-card-name
-    font-size: 1.1em
-    font-weight: 500
-    color: #333
+    display: flex
+    align-items: center
+    gap: 0.4rem
+    font-size: 1.02rem
+    font-weight: 600
+    color: #1C2B29
+    min-width: 0
   .resource-card-meta
-    color: #666
-    font-size: 0.95em
-    margin-top: 0.25rem
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 0.35rem 0.55rem
+    color: #566764
+    font-size: 0.88rem
+    margin-top: 0.3rem
+    min-width: 0
+  .resource-card-desc
+    color: #6b7a77
+    font-size: 0.84rem
   &.with-photo
     display: flex
+    flex-direction: row
     align-items: center
     gap: 0.85rem
   .resource-card-photo
-    width: 3.5rem
-    height: 3.5rem
+    width: 3.75rem
+    height: 3.75rem
     flex-shrink: 0
     object-fit: cover
-    border-radius: 6px
+    border-radius: 7px
+
+.resource-cards.is-grid
+  .resource-card.with-photo
+    flex-direction: column
+    align-items: stretch
+    padding: 0
+    overflow: hidden
+    gap: 0
+    .resource-card-photo,
+    .resource-card-diagram
+      width: 100%
+      height: 8.5rem
+      border-radius: 0
+      border: none
+      border-bottom: 1px solid color-mix(in srgb, var(--card-accent) 16%, transparent)
+    .resource-card-body
+      padding: 0.65rem 0.85rem
+
+.resource-cards.is-list
+  .resource-card
+    flex-direction: row
+    align-items: center
+    padding: 0.55rem 0.85rem
+    gap: 0.75rem
+    .resource-card-body
+      display: flex
+      align-items: center
+      justify-content: space-between
+      gap: 0.75rem
+      flex-wrap: wrap
+    .resource-card-meta
+      margin-top: 0
+    .resource-card-photo,
+    .resource-card-diagram
+      width: 2.75rem
+      height: 2.75rem
+
+.resource-meta-pill
+  display: inline-flex
+  align-items: center
+  padding: 0.08rem 0.45rem
+  border-radius: 999px
+  background: rgba(14, 72, 123, 0.08)
+  color: $blue
+  font-size: 0.78rem
+  font-weight: 500
+  white-space: nowrap
+
+.resource-meta-pill--critical
+  background: rgba(198, 40, 40, 0.12)
+  color: #b71c1c
+  font-weight: 600
+
+.resource-meta-pill--soon
+  background: rgba(230, 81, 0, 0.12)
+  color: #bf360c
+  font-weight: 600
 
 // Show page photo (click opens the image-lightbox) — shared by tanks & locations
 .tank-photo, .location-photo

@@ -1,25 +1,28 @@
-<% content_for :title, "Groups" %>
+<% content_for :title, t('shared.index.groups') %>
 
-<h1>Groups</h1>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-plant-groups">
+  <%= render "shared/index_toolbar",
+      title: t('shared.index.groups'),
+      subtitle: t('shared.index.groups_subtitle'),
+      count: @plant_groups.size,
+      new_path: new_plant_group_path,
+      new_label: t('shared.index.new_group') %>
 
-<p>Group plants to water them all with one click, or put them on a shared schedule.</p>
-
-<div class="resource-cards">
-  <% @plant_groups.each do |plant_group| %>
-    <%= render plant_group %>
-  <% end %>
-</div>
-
-<%= link_to "➕ New Group", new_plant_group_path, class: 'link' %>
-
-<% if current_project.locations.any? %>
-  <div class="settings-card">
-    <h2>Create a group from a location</h2>
-    <%= form_with url: seed_from_location_plant_groups_path, method: :post, data: { turbo: false } do %>
-      <%= select_tag :location_id,
-            options_from_collection_for_select(current_project.locations.order(:name), :id, :name),
-            prompt: '-- Select a location --' %>
-      <%= submit_tag "Create group", class: 'saveButton' %>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @plant_groups.each do |plant_group| %>
+      <%= render plant_group %>
     <% end %>
   </div>
-<% end %>
+
+  <% if current_project.locations.any? %>
+    <div class="settings-card index-footer-card">
+      <h2><%= t('shared.index.create_group_from_location') %></h2>
+      <%= form_with url: seed_from_location_plant_groups_path, method: :post, data: { turbo: false } do %>
+        <%= select_tag :location_id,
+              options_from_collection_for_select(current_project.locations.order(:name), :id, :name),
+              prompt: "-- #{t('shared.index.select_location')} --" %>
+        <%= submit_tag t('shared.index.create_group'), class: 'saveButton' %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

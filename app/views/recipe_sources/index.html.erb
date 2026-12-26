@@ -1,34 +1,27 @@
-<% content_for :title, "Sources" %>
+<% content_for :title, t('shared.index.sources') %>
 
-<%= link_to "➕ New Source", new_recipe_source_path, class: 'link' %>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-recipe-sources">
+  <%= render "shared/index_toolbar",
+      title: t('shared.index.sources'),
+      count: @recipe_sources.size,
+      new_path: new_recipe_source_path,
+      new_label: t('shared.index.new_source') %>
 
-<div class="resource-cards">
-  <% @recipe_sources.each do |source| %>
-    <div class="info-card">
-      <div class="info-card-grid">
-        <div class="info-card-section">
-          <div class="info-row">
-            <span class="label">Name</span>
-            <span class="value"><%= link_to source.name, recipe_source_path(source) %></span>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @recipe_sources.each do |source| %>
+      <%= link_to recipe_source_path(source), class: "resource-card" do %>
+        <div class="resource-card-body">
+          <div class="resource-card-name"><%= source.name %></div>
+          <div class="resource-card-meta">
+            <% if source.tank.present? %>
+              <span>🐠 <%= source.tank.name %></span>
+            <% end %>
+            <% if source.description.present? %>
+              <span class="resource-card-desc"><%= truncate(source.description, length: 90) %></span>
+            <% end %>
           </div>
-          <% if source.tank.present? %>
-            <div class="info-row">
-              <span class="label">Tank</span>
-              <span class="value"><%= link_to source.tank.name, tank_path(source.tank) %></span>
-            </div>
-          <% end %>
-          <% if source.description.present? %>
-            <div class="info-row">
-              <span class="label">Description</span>
-              <span class="value"><%= source.description %></span>
-            </div>
-          <% end %>
         </div>
-      </div>
-    </div>
-  <% end %>
+      <% end %>
+    <% end %>
+  </div>
 </div>
-
-<% if @recipe_sources.any? %>
-  <%= link_to "➕ New Source", new_recipe_source_path, class: 'link' %>
-<% end %>

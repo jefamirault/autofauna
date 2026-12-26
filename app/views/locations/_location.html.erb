@@ -5,7 +5,7 @@
 %>
 <% points = local_assigns[:points] %>
 <% thumb = points.present? ? :diagram : (location.picture_attached? ? :photo : nil) %>
-<%= link_to location, class: "resource-card#{' with-photo' if thumb}", style: "background: color-mix(in srgb, #{location.hex_color} 12%, transparent); border-left: 3px solid color-mix(in srgb, #{location.hex_color} 80%, black);" do %>
+<%= link_to location, class: "resource-card#{' with-photo' if thumb}", style: "--card-accent: #{location.hex_color};" do %>
   <% if thumb == :diagram %>
     <span class="resource-card-diagram" style="--dot-color: <%= location.hex_color %>" aria-hidden="true">
       <% if location.picture_attached? %>

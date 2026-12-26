@@ -1,15 +1,16 @@
-<% content_for :title, "Locations" %>
+<% content_for :title, t('layouts.application.locations') %>
 
-<h1>Locations</h1>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-locations">
+  <%= render "shared/index_toolbar",
+      title: t('layouts.application.locations'),
+      count: @locations.size,
+      secondary_link: (@locations.any? ? link_to("🗺️ #{t('layouts.application.zones')}", zones_path, class: "index-secondary-btn") : nil),
+      new_path: new_location_path,
+      new_label: t('.new_location') %>
 
-<% unless @locations.empty? %>
-  <%= link_to "🗺️ View Zones", zones_path, class: 'link' %>
-<% end %>
-
-<div class="resource-cards">
-  <% @locations.each do |location| %>
-    <%= render "locations/location", location: location, points: @layout_points[location.id] %>
-  <% end %>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @locations.each do |location| %>
+      <%= render "locations/location", location: location, points: @layout_points[location.id] %>
+    <% end %>
+  </div>
 </div>
-
-<%= link_to "➕ New Location", new_location_path, class: 'link' %>

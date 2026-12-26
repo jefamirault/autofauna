@@ -1,8 +1,21 @@
 <% archive ||= false %>
 <% just_watered ||= nil %>
+<% session_count = local_assigns.fetch(:session_count, nil) %>
 <% watered_today = just_watered || plant.date_last_watering == Time.zone.now.to_date %>
-<% urgency = watered_today ? :normal : plant.watering_urgency %>
-<div id="<%= dom_id plant %>" class="plant-card <%= urgency %><%= ' snoozed' if !archive && plant.snoozed? %>" data-location-id="<%= plant.location_id&.to_s || 'none' %>" data-recipe-id="<%= plant.recipe_id&.to_s || 'none' %>" <%= search_data_attributes(plant, urgency) unless archive %> <%= 'data-controller=inline-watering' unless archive %> <%= 'data-action="click->plant-select#cardClick"'.html_safe unless archive %>>
+<% urgency = watered_today ? :normal : plant.watering_urgency(session_count: session_count) %>
+<% actively_tracked = plant.actively_tracked? %>
+<% tracking_active = !archive && plant.tracking? && plant.tracking_started_at.present? %>
+<% progress_count = tracking_active ? plant.session_waterings_count(session_count) : nil %>
+<% progress_required = plant.baseline_waterings_required %>
+<% status_long = plant.snoozed? ? t('plants.tracking.snoozed_until', date: plant.snoozed_until.strftime('%a %-m/%-d')) : plant.time_until_watering_text(session_count: session_count) %>
+<% status_short = plant.snoozed? ? t('plants.tracking.snoozed_short') : plant.time_until_watering_short_text(session_count: session_count) %>
+<div id="<%= dom_id plant %>"
+     class="plant-card <%= urgency %><%= ' snoozed' if !archive && plant.snoozed? %><%= ' is-tracking' if tracking_active %><%= ' is-reference' if !archive && !actively_tracked %>"
+     data-location-id="<%= plant.location_id&.to_s || 'none' %>"
+     data-recipe-id="<%= plant.recipe_id&.to_s || 'none' %>"
+     <%= search_data_attributes(plant, urgency) unless archive %>
+     <%= 'data-controller="inline-watering plant-card"'.html_safe unless archive %>
+     <%= 'data-action="click->plant-select#cardClick click->plant-card#toggle"'.html_safe unless archive %>>
   <% unless archive %>
     <label class="plant-card-select" data-plant-select-target="checkboxWrap" style="display: none;">
       <input type="checkbox" value="<%= plant.id %>"
@@ -13,58 +26,120 @@
   <% end %>
   <div class="plant-card-graphic-col">
     <%= link_to plant_path(plant.id), class: "plant-card-graphic", data: { turbo_frame: "_top" } do %>
-      <%= image_tag plant.display_graphic || "plant_graphics/placeholder.png", alt: "" %>
+      <%= image_tag plant.display_graphic || "plant_graphics/placeholder.png", alt: plant.name %>
+    <% end %>
+    <% unless archive %>
+      <% if tracking_active %>
+        <span class="plant-card-corner-badge plant-card-corner-badge--tracking" title="<%= t('plants.tracking.active_tooltip', count: progress_count, required: progress_required) %>">
+          🎯 <%= progress_count %>/<%= progress_required %>
+        </span>
+      <% elsif plant.snoozed? %>
+        <span class="plant-card-corner-badge plant-card-corner-badge--snoozed" aria-label="<%= t('plants.tracking.snoozed_short') %>">😴</span>
+      <% elsif urgency == :needs_water %>
+        <span class="plant-card-corner-badge plant-card-corner-badge--due" title="<%= strip_tags(status_long) %>">!</span>
+      <% end %>
     <% end %>
   </div>
   <div class="plant-card-body">
-    <div class="plant-card-name">
-      <%= link_to plant_path(plant.id), data: { turbo_frame: "_top" } do %>
-        <span class="plant-card-accession">#<%= plant.uid %></span><span class="plant-card-common-name"><%= plant.name %></span>
+    <div class="plant-card-header">
+      <div class="plant-card-name">
+        <%= link_to plant_path(plant.id), data: { turbo_frame: "_top" } do %>
+          <span class="plant-card-accession">#<%= plant.uid %></span><span class="plant-card-common-name"><%= plant.name %></span>
+        <% end %>
+      </div>
+      <% unless archive %>
+        <div class="plant-card-list-summary">
+          <span class="plant-card-list-status <%= urgency %>"><%= status_long.html_safe %></span>
+          <% if tracking_active %>
+            <span class="plant-card-tracking-pill">🎯 <%= progress_count %>/<%= progress_required %></span>
+          <% elsif !actively_tracked && plant.baselined? %>
+            <span class="plant-card-baseline-pill">✓ <%= t('plants.tracking.baselined_short') %></span>
+          <% end %>
+          <% if plant.location.present? %>
+            <span class="plant-card-list-location">📍 <%= plant.location.name %></span>
+          <% end %>
+        </div>
+        <button type="button"
+                class="plant-card-expand-btn"
+                data-plant-card-target="expandBtn"
+                aria-expanded="false"
+                aria-label="<%= t('plants.index.toggle_card_details') %>">▾</button>
       <% end %>
     </div>
     <div class="plant-card-details">
-    <% unless archive %>
-      <div class="plant-card-watering">
-        <% if plant.snoozed? %>
-          😴 <span>Snoozed until <%= plant.snoozed_until.strftime('%a %-m/%-d') %></span>
+      <% unless archive %>
+        <% if tracking_active %>
+          <div class="plant-card-tracking-row">
+            <span class="plant-card-tracking-pill">🎯 <%= t('plants.tracking.badge_progress', count: progress_count, required: progress_required) %></span>
+          </div>
+        <% elsif !actively_tracked && plant.baselined? %>
+          <div class="plant-card-tracking-row">
+            <span class="plant-card-baseline-pill">✓ <%= t('plants.tracking.baselined_badge') %></span>
+          </div>
+        <% end %>
+        <div class="plant-card-watering">
+          <% if plant.snoozed? %>
+            😴 <span><%= status_long %></span>
+          <% elsif !actively_tracked %>
+            💧 <span class="long-text"><%= status_long.html_safe %></span><span class="short-text"><%= status_short.html_safe %></span>
+          <% else %>
+            🕐 <span class="long-text"><%= status_long.html_safe %></span><span class="short-text"><%= status_short.html_safe %></span>
+          <% end %>
+        </div>
+        <% if !plant.snoozed? && (gauge_style = watering_gauge_style(plant, session_count: session_count)) %>
+          <div class="plant-card-gauge" style="<%= gauge_style %>"></div>
+        <% end %>
+      <% end %>
+      <div class="plant-card-meta">
+        <% if feature_enabled?(:precise_measurements) %>
+          <div class="plant-card-last-watering-volume"><span class="mi">💧</span><span class="mv"><%= last_watering_volume_text(plant) || "–" %></span></div>
+        <% end %>
+        <div class="plant-card-last-watering-notes"><span class="mi">📝</span><span class="mv"><%= last_watering_notes_text(plant) || "–" %></span></div>
+        <div class="plant-card-last-watering-time"><span class="mi">⌛</span><span class="mv"><span class="long-text"><%= last_watering_time_text(plant).html_safe %></span><span class="short-text"><%= last_watering_time_short_text(plant).html_safe %></span></span></div>
+        <% if plant.location.present? %>
+          <a href="#" class="plant-card-location"
+             data-action="click->location-filter#selectSingleLocation:prevent"
+             data-location-name="<%= plant.location.name %>">
+            <span class="mi">📍</span><span class="mv"><%= plant.location.name %></span>
+          </a>
         <% else %>
-          🕐 <span class="long-text"><%= plant.time_until_watering_text.html_safe %></span><span class="short-text"><%= plant.time_until_watering_short_text.html_safe %></span>
+          <a href="#" class="plant-card-location"
+             data-action="click->location-filter#selectSingleLocation:prevent"
+             data-location-name="">
+            <span class="mi">📍</span><span class="mv">–</span>
+          </a>
+        <% end %>
+        <span class="plant-card-container"><span class="mi">🫙</span><span class="mv"><%= plant.pot.presence || "–" %></span></span>
+        <% if feature_enabled?(:use_fertilizers) && plant.recipe.present? %>
+          <span class="plant-card-recipe"><span class="mi"><%= fertilizer_icon(plant.recipe) %></span><span class="mv"><%= plant.recipe.name %></span></span>
         <% end %>
       </div>
-      <% if !plant.snoozed? && (gauge_style = watering_gauge_style(plant)) %>
-        <div class="plant-card-gauge" style="<%= gauge_style %>"></div>
+      <% unless archive %>
+        <div class="plant-card-expanded-actions">
+          <%= link_to t('plants.index.open_plant'), plant_path(plant.id), class: "plant-card-open-link", data: { turbo_frame: "_top" } %>
+          <% if can_edit? %>
+            <% if actively_tracked && plant.late_days > 0 %>
+              <%= button_to t('plants.tracking.up_to_date_short'), mark_up_to_date_plant_path(plant),
+                    method: :post, class: "plant-card-mini-btn" %>
+            <% end %>
+            <% if !current_project.instructions_only? %>
+              <% if plant.tracking? %>
+                <%= button_to t('plants.tracking.stop_short'), stop_tracking_plant_path(plant),
+                      method: :post, class: "plant-card-mini-btn" %>
+              <% elsif !current_project.track_all? %>
+                <%= button_to t('plants.tracking.track_short'), start_tracking_plant_path(plant),
+                      method: :post, class: "plant-card-mini-btn" %>
+              <% end %>
+            <% end %>
+          <% end %>
+        </div>
       <% end %>
-    <% end %>
-    <div class="plant-card-meta">
-      <% if feature_enabled?(:precise_measurements) %>
-        <div class="plant-card-last-watering-volume"><span class="mi">💧</span><span class="mv"><%= last_watering_volume_text(plant) || "–" %></span></div>
-      <% end %>
-      <div class="plant-card-last-watering-notes"><span class="mi">📝</span><span class="mv"><%= last_watering_notes_text(plant) || "–" %></span></div>
-      <div class="plant-card-last-watering-time"><span class="mi">⌛</span><span class="mv"><span class="long-text"><%= last_watering_time_text(plant).html_safe %></span><span class="short-text"><%= last_watering_time_short_text(plant).html_safe %></span></span></div>
-      <% if plant.location.present? %>
-        <a href="#" class="plant-card-location"
-           data-action="click->location-filter#selectSingleLocation:prevent"
-           data-location-name="<%= plant.location.name %>">
-          <span class="mi">📍</span><span class="mv"><%= plant.location.name %></span>
-        </a>
-      <% else %>
-        <a href="#" class="plant-card-location"
-           data-action="click->location-filter#selectSingleLocation:prevent"
-           data-location-name="">
-          <span class="mi">📍</span><span class="mv">–</span>
-        </a>
-      <% end %>
-      <span class="plant-card-container"><span class="mi">🫙</span><span class="mv"><%= plant.pot.presence || "–" %></span></span>
-      <% if feature_enabled?(:use_fertilizers) && plant.recipe.present? %>
-        <span class="plant-card-recipe"><span class="mi"><%= fertilizer_icon(plant.recipe) %></span><span class="mv"><%= plant.recipe.name %></span></span>
-      <% end %>
-    </div>
     </div>
   </div>
   <% unless archive %>
     <div class="plant-card-water-wrap <%= 'is-watered' if watered_today %>">
       <% if feature_enabled?(:track_waterings) %>
-        <%= link_to edit_watering_path(just_watered || plant.last_watering || plant), class: "plant-card-water-col watered", data: { turbo_frame: "_top" } do %>
+        <%= link_to edit_watering_path(just_watered || plant.last_watering || plant), class: "plant-card-water-col watered", data: { turbo_frame: "_top" }, title: t('plants.water_button.watered') do %>
           <svg class="water-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0L12 2.69z"/>
           </svg>
@@ -72,7 +147,7 @@
           <span class="plant-card-edit-watering"><%= t('plants.water_button.edit') %></span>
         <% end %>
       <% else %>
-        <div class="plant-card-water-col watered">
+        <div class="plant-card-water-col watered" title="<%= t('plants.water_button.watered') %>">
           <svg class="water-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0L12 2.69z"/>
           </svg>
@@ -94,7 +169,7 @@
             <%= f.hidden_field :recipe_batch_id, name: "watering[recipe_batch_id]", value: plant.last_watering.recipe_batch_id %>
             <%= f.hidden_field :tds, name: "watering[tds]", value: plant.last_watering.tds %>
           <% end %>
-          <button type="submit" class="quick-water-btn" data-inline-watering-target="quickWaterBtn">
+          <button type="submit" class="quick-water-btn" data-inline-watering-target="quickWaterBtn" aria-label="<%= t('plants.plant.water_this_plant') %>" title="<%= t('plants.water_button.click') %>">
             <svg class="water-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0L12 2.69z"/>
             </svg>

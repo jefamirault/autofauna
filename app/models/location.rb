@@ -41,4 +41,8 @@ class Location < ApplicationRecord
   def self.ransackable_attributes(auth_object = nil)
     %w[name zone_id color]
   end
+
+  def self.ransackable_associations(auth_object = nil)
+    %w[zone]
+  end
 end
