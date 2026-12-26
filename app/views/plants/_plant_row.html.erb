@@ -48,9 +48,10 @@
         <% end %>
       </div>
       <% unless archive %>
+        <% status_is_progress = tracking_active && (plant.awaiting_first_session_watering?(session_count: session_count) || plant.min_watering_freq.nil? || plant.max_watering_freq.nil?) %>
         <div class="plant-card-list-summary">
           <span class="plant-card-list-status <%= urgency %>"><span class="long-text"><%= status_long.html_safe %></span><span class="short-text"><%= status_short.html_safe %></span></span>
-          <% if tracking_active %>
+          <% if tracking_active && !status_is_progress %>
             <span class="plant-card-tracking-pill">🎯 <%= progress_count %>/<%= progress_required %></span>
           <% elsif !actively_tracked && plant.baselined? %>
             <span class="plant-card-baseline-pill">✓ <%= t('plants.tracking.baselined_short') %></span>

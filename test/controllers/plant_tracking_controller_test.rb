@@ -148,6 +148,13 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".tracking-banner--prompt"
     assert_select ".tracking-suggestion-chip"
     assert_select ".tracking-banner--catchup", count: 0
+
+    # When a tracking plant is awaiting its first watering, the list summary does not
+    # duplicate the 0/3 progress pill next to the "0/3 logged" status text.
+    overdue.start_tracking!
+    get plants_url
+    assert_response :success
+    assert_select "#plant_#{overdue.id} .plant-card-list-summary .plant-card-tracking-pill", count: 0
   end
 
   test "viewer collaborator cannot modify tracking settings or trigger catch-up" do
