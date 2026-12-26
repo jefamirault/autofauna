@@ -40,7 +40,7 @@ class PlantPhotosControllerTest < ActionDispatch::IntegrationTest
       get plant_path(@plant, locale: locale)
       assert_select ".plant-photos li", 1
       get plants_path(locale: locale)
-      assert_no_match(/translation missing: \w+\.plants\.photos/i, response.body)
+      assert_no_match(/translation missing/i, response.body)
     end
   end
 

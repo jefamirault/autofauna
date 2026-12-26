@@ -57,3 +57,16 @@ confirm the Sidekiq unit name / sudo.
 Merged main into `ops/126-backups`. `backup/user_storage_paths.sql` now lists `PlantPhoto` uploads for a
 per-user `--deep` load. It checks for `plant_photos` first, because snapshots taken before that migration
 don't have the table and the query would fail. Tests in `backup/test.sh` cover both cases.
+
+## 2026-12-07 — Issue #129: 42 missing Spanish locale keys (a11y-l10n)
+
+Flatten-and-diff of `en.yml`/`es.yml` found 42 en-only keys (`plants.index` card-fields menu +
+`needs_water`, `plants.bulk` toolbar/flash messages, `plant_groups` default name + selection
+flashes). Added Latin-American-neutral translations to `es.yml` in en.yml order; interpolation
+variables match on every shared key. Now no en-only keys. Left alone: es-only `plants.index.overdue`
+/`needs_water_today` (unused) and `date.*` (Spanish date formats). PR #128 adds en-only
+`plants.index.fields_compact_note`, still needing Spanish. `bin/rails test`: 439 runs, green.
+
+## 2026-12-26 — Merge PR #131 (Spanish keys) (Claude)
+
+Kept both sides of the `es.yml` conflict, minus the `layout_*` keys that #153 removed as unused.
