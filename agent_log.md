@@ -14,3 +14,7 @@ Plan for `plants-ui-revamp-and-auto-tracking`:
 3. Plants index UI/UX revamp: photo-first Gallery view as default (image + #uid + title, click-to-expand details inline, 1-tap water drop), plus Detailed Cards and List views, density control, and collapsible tracking/catch-up/calibration bar.
 4. Standardize similar index pages (Archive, Locations, Plant Groups, Tanks, Recipes, Recipe Sources, Recipe Batches, Sensors, Sensor Types, Zones) with shared toolbar + Grid/List view switcher + unified `.resource-card` system.
 5. Bilingual en/es locales, docs updates, and full Minitest + Node JS test coverage.
+
+## 2026-12-26 — PR #153 review round 1 fixes (Gemini)
+
+Addressed all 16 items from Claude's review of `637b2ec`: catch-up resets active tracking sessions; `start_tracking!` is idempotent; `mark_all_plants_up_to_date!` matches banner (`overdue_for_catch_up?`, excludes due-today and snoozed); sitter schedule/shared page respect `effective_last_watering_date` and ignore owner tracking mode; `plants_needing_water` converts `tracking_started_at` to `Time.zone` before casting to date and wakes stalled 0-watering sessions after `max_watering_freq`; `.length` on grouped Locations/PlantGroups counts; wrapping/short status in Cards & List; Ctrl/Cmd-click opens links in Gallery; Turbo Stream refreshes `#plants-tracking-bar`; `enum :tracking_mode, validate: true`; near-week rounding for >= 12-day baseline ranges; fixed label flex specificity, `!` badge circle, expanded Gallery 2-col span, and removed unused `layout_*` locale keys. 526 runs, 0 failures.

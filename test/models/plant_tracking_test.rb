@@ -25,6 +25,21 @@ class PlantTrackingTest < ActiveSupport::TestCase
     assert_equal "Water every 5-8 days", p_range.watering_instruction_text
   end
 
+  test "watering_instruction_text rounds near-week multi-week ranges for readability while preserving stored days" do
+    p_15_20 = Plant.create!(name: "Near1", project: @project, uid: 509, min_watering_freq: 15, max_watering_freq: 20)
+    p_13_22 = Plant.create!(name: "Near2", project: @project, uid: 590, min_watering_freq: 13, max_watering_freq: 22)
+    p_13_15 = Plant.create!(name: "Near3", project: @project, uid: 591, min_watering_freq: 13, max_watering_freq: 15)
+    p_7_10  = Plant.create!(name: "Short", project: @project, uid: 592, min_watering_freq: 7, max_watering_freq: 10)
+
+    assert_equal "Water every 2-3 weeks", p_15_20.watering_instruction_text
+    assert_equal 15, p_15_20.min_watering_freq
+    assert_equal 20, p_15_20.max_watering_freq
+
+    assert_equal "Water every 2-3 weeks", p_13_22.watering_instruction_text
+    assert_equal "Water every 2 weeks", p_13_15.watering_instruction_text
+    assert_equal "Water every 7-10 days", p_7_10.watering_instruction_text
+  end
+
   test "watering_instruction_text supports Spanish locale" do
     p_weekly = Plant.create!(name: "Weekly ES", project: @project, uid: 507, min_watering_freq: 7, max_watering_freq: 7)
     p_2_3w   = Plant.create!(name: "Weeks ES", project: @project, uid: 508, min_watering_freq: 14, max_watering_freq: 21)
@@ -74,9 +89,13 @@ class PlantTrackingTest < ActiveSupport::TestCase
     assert_equal Date.current + 7.days, plant.date_max_watering
   end
 
-  test "Project#mark_all_plants_up_to_date! clears only overdue active plants" do
+  test "Project#mark_all_plants_up_to_date! clears only late, non-snoozed, actively tracked plants (not due-today or snoozed)" do
     overdue = Plant.create!(name: "Overdue", project: @project, uid: 512, min_watering_freq: 7, max_watering_freq: 7)
     Watering.create!(plant: overdue, watered_at: 170.days.ago)
+    due_today = Plant.create!(name: "Due Today", project: @project, uid: 515, min_watering_freq: 7, max_watering_freq: 7)
+    Watering.create!(plant: due_today, watered_at: 7.days.ago)
+    snoozed = Plant.create!(name: "Snoozed Late", project: @project, uid: 516, min_watering_freq: 7, max_watering_freq: 7, snoozed_until: 3.days.from_now)
+    Watering.create!(plant: snoozed, watered_at: 170.days.ago)
     fresh = Plant.create!(name: "Fresh", project: @project, uid: 513, min_watering_freq: 7, max_watering_freq: 7)
     Watering.create!(plant: fresh, watered_at: 2.days.ago)
     archived = Plant.create!(name: "Archived", project: @project, uid: 514, min_watering_freq: 7, max_watering_freq: 7, archived: true)
@@ -85,8 +104,63 @@ class PlantTrackingTest < ActiveSupport::TestCase
     count = @project.mark_all_plants_up_to_date!
     assert_equal 1, count
     assert_equal Date.current, overdue.reload.caught_up_on
+    assert_nil due_today.reload.caught_up_on
+    assert_equal :needs_water, due_today.watering_urgency
+    assert_nil snoozed.reload.caught_up_on
     assert_nil fresh.reload.caught_up_on
     assert_nil archived.reload.caught_up_on
+  end
+
+  test "mark_up_to_date! mid-tracking resets tracking session so unlogged gap never corrupts baseline" do
+    @project.update!(tracking_mode: :baseline_rotation, baseline_waterings_required: 3)
+    plant = Plant.create!(name: "Interrupted Track", project: @project, uid: 517, min_watering_freq: 7, max_watering_freq: 7)
+
+    travel_to Time.zone.local(2026, 10, 1, 10, 0, 0) do
+      plant.start_tracking!
+      Watering.create!(plant: plant, watered_at: Time.current)
+    end
+    travel_to Time.zone.local(2026, 10, 8, 10, 0, 0) do
+      Watering.create!(plant: plant, watered_at: Time.current)
+      assert_equal 2, plant.reload.session_waterings_count
+    end
+
+    # Forgot to log for a month; mark_all_plants_up_to_date! on day 40
+    travel_to Time.zone.local(2026, 11, 10, 10, 0, 0) do
+      assert_equal 1, @project.mark_all_plants_up_to_date!
+      plant.reload
+      assert plant.tracking?
+      assert_equal 0, plant.session_waterings_count
+    end
+
+    # Water 7 days later: must be 1/3, NOT baselined with a bogus 7-40 day gap
+    travel_to Time.zone.local(2026, 11, 17, 10, 0, 0) do
+      Watering.create!(plant: plant, watered_at: Time.current)
+      plant.reload
+      assert plant.tracking?
+      assert_equal 1, plant.session_waterings_count
+      assert_equal 7, plant.min_watering_freq
+      assert_equal 7, plant.max_watering_freq
+    end
+  end
+
+  test "start_tracking! on an already-tracking plant is idempotent and preserves progress" do
+    @project.update!(tracking_mode: :baseline_rotation, baseline_waterings_required: 3)
+    plant = Plant.create!(name: "Keep Progress", project: @project, uid: 518)
+
+    travel_to Time.zone.local(2026, 12, 1, 10, 0, 0) do
+      plant.start_tracking!
+      Watering.create!(plant: plant, watered_at: Time.current)
+    end
+    travel_to Time.zone.local(2026, 12, 8, 10, 0, 0) do
+      Watering.create!(plant: plant, watered_at: Time.current)
+      started = plant.reload.tracking_started_at
+      assert_equal 2, plant.session_waterings_count
+
+      assert_equal false, plant.start_tracking!
+      plant.reload
+      assert_equal started, plant.tracking_started_at
+      assert_equal 2, plant.session_waterings_count
+    end
   end
 
   # ─── Tracking modes & actively_tracked? ────────────────────────────────────
@@ -231,5 +305,42 @@ class PlantTrackingTest < ActiveSupport::TestCase
 
     @project.update!(tracking_mode: :instructions_only)
     assert_not_includes user.plants_needing_water, tracking_due
+  end
+
+  test "plants_needing_water handles evening Eastern tracking starts without UTC date mismatch" do
+    user = users(:one)
+    @project.update!(tracking_mode: :baseline_rotation)
+    plant = Plant.create!(name: "Evening Start", project: @project, uid: 553, min_watering_freq: 7, max_watering_freq: 7)
+
+    # 9:00 PM Eastern is 02:00 UTC the next day
+    travel_to Time.zone.local(2026, 12, 1, 21, 0, 0) do
+      plant.start_tracking!
+      Watering.create!(plant: plant, watered_at: Time.zone.local(2026, 12, 1, 21, 5, 0))
+    end
+
+    travel_to Time.zone.local(2026, 12, 10, 10, 0, 0) do
+      plant.reload
+      assert_equal :needs_water, plant.watering_urgency
+      assert_includes user.plants_needing_water, plant
+    end
+  end
+
+  test "tracked plant with zero logged waterings becomes due once max frequency elapses" do
+    user = users(:one)
+    @project.update!(tracking_mode: :baseline_rotation)
+    plant = Plant.create!(name: "Stalled Track", project: @project, uid: 554, min_watering_freq: 7, max_watering_freq: 7)
+
+    travel_to Time.zone.local(2026, 12, 1, 10, 0, 0) do
+      plant.start_tracking!
+      assert_equal :scheduled, plant.watering_urgency
+      assert_not_includes user.plants_needing_water, plant
+    end
+
+    # 10 days later with still 0 waterings logged -> wakes up as due and reminds user
+    travel_to Time.zone.local(2026, 12, 11, 10, 0, 0) do
+      plant.reload
+      assert_equal :needs_water, plant.watering_urgency
+      assert_includes user.plants_needing_water, plant
+    end
   end
 end

@@ -16,7 +16,7 @@ class PlantsController < ApplicationController
     @watering = @plant.quick_water!
 
     respond_to do |format|
-      format.turbo_stream
+      format.turbo_stream { load_tracking_bar_state }
       format.html { redirect_to plants_path }
     end
   end
@@ -26,7 +26,7 @@ class PlantsController < ApplicationController
     @watered = current_project.plants.where(id: bulk_ids).map { |p| p.quick_water!(overrides: watering_overrides) }
 
     respond_to do |format|
-      format.turbo_stream
+      format.turbo_stream { load_tracking_bar_state }
       format.html { redirect_to plants_path, notice: t('plants.bulk.watered', count: @watered.size) }
     end
   end
@@ -64,8 +64,9 @@ class PlantsController < ApplicationController
   # POST /plants/bulk_start_tracking
   def bulk_start_tracking
     plants = current_project.plants.where(id: bulk_ids)
-    plants.find_each(&:start_tracking!)
-    redirect_to plants_path(forward_params), notice: t('plants.tracking.started_bulk', count: plants.size)
+    started = 0
+    plants.find_each { |p| started += 1 if p.start_tracking! }
+    redirect_to plants_path(forward_params), notice: t('plants.tracking.started_bulk', count: started)
   end
 
   # POST /plants/bulk_stop_tracking
@@ -109,21 +110,7 @@ class PlantsController < ApplicationController
     @plants = ordered_scope.includes(:project, :location, :recipe, :plant_recipes, :recipes, :plant_groups,
                                      last_watering: [:recipe_batch, :recipe_source])
 
-    @session_watering_counts = preload_session_watering_counts(@plants)
-
-    @overdue_plants = @plants.select do |p|
-      !p.snoozed? && p.actively_tracked? && p.late_days > 0 &&
-        !(p.tracking? && p.tracking_started_at.present? && (@session_watering_counts[p.id] || 0) == 0)
-    end
-    @overdue_count = @overdue_plants.size
-    @max_late_days = @overdue_plants.map(&:late_days).max || 0
-    @active_tracking_plants = @plants.select(&:tracking?)
-    @tracking_slots_remaining = current_project.tracking_slots_remaining
-    @suggested_tracking_plants = if @tracking_slots_remaining > 0
-      current_project.suggested_plants_for_tracking(limit: @tracking_slots_remaining).includes(:location)
-    else
-      []
-    end
+    load_tracking_bar_state(@plants)
 
     # Location filter buttons, by plant count (descending). Counts are recomputed client-side
     # against the current query; these are the unfiltered starting values.
@@ -366,7 +353,10 @@ class PlantsController < ApplicationController
   def mark_up_to_date
     @plant.mark_up_to_date!
     respond_to do |format|
-      format.turbo_stream { render "plants/plant_updated" }
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
       format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.marked_up_to_date', name: @plant.name) }
     end
   end
@@ -374,7 +364,10 @@ class PlantsController < ApplicationController
   def start_tracking
     @plant.start_tracking!
     respond_to do |format|
-      format.turbo_stream { render "plants/plant_updated" }
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
       format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.started_one', name: @plant.name) }
     end
   end
@@ -382,7 +375,10 @@ class PlantsController < ApplicationController
   def stop_tracking
     @plant.stop_tracking!
     respond_to do |format|
-      format.turbo_stream { render "plants/plant_updated" }
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
       format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.stopped_one', name: @plant.name) }
     end
   end
@@ -473,24 +469,5 @@ class PlantsController < ApplicationController
         :baseline_waterings_required,
         :baseline_refresh_days
       )
-    end
-
-    # Single query computing distinct session watering dates for all actively tracking plants.
-    def preload_session_watering_counts(plants)
-      tracking_plants = plants.select { |p| p.tracking? && p.tracking_started_at.present? }
-      return {} if tracking_plants.empty?
-
-      started_by_id = tracking_plants.to_h { |p| [p.id, p.tracking_started_at.beginning_of_minute] }
-      min_start = started_by_id.values.min
-      rows = current_project.waterings
-                            .where(plant_id: started_by_id.keys)
-                            .where("waterings.watered_at >= ?", min_start)
-                            .reorder(nil)
-                            .pluck(:plant_id, :watered_at)
-      dates_by_id = Hash.new { |h, k| h[k] = Set.new }
-      rows.each do |pid, watered_at|
-        dates_by_id[pid] << watered_at.to_date if watered_at >= started_by_id[pid]
-      end
-      dates_by_id.transform_values(&:size)
     end
 end

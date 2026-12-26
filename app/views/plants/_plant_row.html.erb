@@ -49,7 +49,7 @@
       </div>
       <% unless archive %>
         <div class="plant-card-list-summary">
-          <span class="plant-card-list-status <%= urgency %>"><%= status_long.html_safe %></span>
+          <span class="plant-card-list-status <%= urgency %>"><span class="long-text"><%= status_long.html_safe %></span><span class="short-text"><%= status_short.html_safe %></span></span>
           <% if tracking_active %>
             <span class="plant-card-tracking-pill">🎯 <%= progress_count %>/<%= progress_required %></span>
           <% elsif !actively_tracked && plant.baselined? %>

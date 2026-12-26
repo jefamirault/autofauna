@@ -80,4 +80,10 @@ class PlantShareTest < ActiveSupport::TestCase
     @plant.update_columns(min_watering_freq: nil, max_watering_freq: nil)
     assert_empty @plant.sitter_schedule(today: @today)
   end
+
+  test "sitter_schedule respects caught_up_on so caught-up plants do not show as due today" do
+    @plant.update_columns(min_watering_freq: 7, max_watering_freq: 7, date_last_watering: @today - 170, caught_up_on: @today, share_ends_on: @today + 21)
+    dates = @plant.sitter_schedule(today: @today).map(&:first)
+    assert_equal [@today + 7, @today + 14, @today + 21], dates
+  end
 end

@@ -155,4 +155,16 @@ class SharedPlantsControllerTest < ActionDispatch::IntegrationTest
     get shared_plant_url(token: @plant.share_token)
     assert_response :not_found
   end
+
+  test "shared page shows due status for an untracked plant when owner uses baseline_rotation" do
+    @plant.project.update!(tracking_mode: :baseline_rotation)
+    @plant.update!(min_watering_freq: 7, max_watering_freq: 7, tracking_state: :untracked)
+    Watering.create!(plant: @plant, watered_at: 20.days.ago)
+    @plant.generate_share_token!
+
+    get shared_plant_url(token: @plant.share_token)
+    assert_response :success
+    assert_select ".sp-status--due"
+    assert_select ".sp-status-main", text: /late/i
+  end
 end

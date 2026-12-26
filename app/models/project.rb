@@ -26,7 +26,7 @@ class Project < ApplicationRecord
     baseline_rotation: 1,
     manual_select: 2,
     instructions_only: 3
-  }
+  }, validate: true
 
   validates :tracking_batch_size,
             numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 25 }
@@ -65,11 +65,12 @@ class Project < ApplicationRecord
           .limit(limit)
   end
 
-  # Clears overdue status on all active overdue plants without creating fake Watering records.
+  # Clears overdue status on all active, non-snoozed, late (>= 1 day) tracked plants
+  # matching the catch-up banner definition, without creating fake Watering records.
   def mark_all_plants_up_to_date!(as_of: Time.zone.today)
     updated = 0
-    plants.where(archived: false).find_each do |plant|
-      next unless plant.raw_overdue?(today: as_of)
+    plants.where(archived: false).includes(:project).find_each do |plant|
+      next unless plant.overdue_for_catch_up?(today: as_of)
       plant.mark_up_to_date!(as_of: as_of)
       updated += 1
     end

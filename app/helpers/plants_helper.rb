@@ -64,9 +64,7 @@ module PlantsHelper
   # Hidden for non-actively-tracked plants (they show simple care instructions instead).
   def watering_gauge_style(plant, session_count: nil)
     return nil unless plant.actively_tracked?
-    if plant.tracking? && plant.tracking_started_at.present? && plant.session_waterings_count(session_count) == 0
-      return nil
-    end
+    return nil if plant.awaiting_first_session_watering?(session_count: session_count)
     ref = plant.effective_last_watering_date
     return nil unless ref && plant.min_watering_freq.present? && plant.max_watering_freq.present?
     return nil unless plant.max_watering_freq.positive?

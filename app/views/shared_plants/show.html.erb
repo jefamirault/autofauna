@@ -12,7 +12,7 @@
   amount = last&.volume.present? ? [format('%g', last.volume), last.units].compact_blank.join(' ') : nil
   scheduled = @plant.min_watering_freq.to_i.positive?
   has_facts = @plant.watering_frequency_text.present? || amount || @plant.location.present? || @plant.zone.present? || @plant.pot.present?
-  status = watered_today ? :done : (@plant.watering_urgency == :needs_water ? :due : :later)
+  status = watered_today ? :done : (@plant.watering_urgency(ignore_tracking_mode: true) == :needs_water ? :due : :later)
   date_label = ->(d) { d == today ? t('plants.share.today') : l(d, format: fmt) }
 %>
 
@@ -38,7 +38,7 @@
         <p class="sp-status-main">✅ <%= t('shared_plants.watered_today') %>
           <span class="sp-status-sub"><%= t('shared_plants.watered_at', time: last_in_period.watered_at.strftime(t('plants.share.time_format'))) %></span></p>
       <% elsif scheduled %>
-        <p class="sp-status-main"><%= @plant.time_until_watering_text.html_safe %></p>
+        <p class="sp-status-main"><%= @plant.time_until_watering_text(ignore_tracking_mode: true).html_safe %></p>
       <% else %>
         <p class="sp-status-next"><%= t('plants.share.no_schedule') %></p>
       <% end %>

@@ -31,16 +31,19 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
     post mark_up_to_date_plant_path(@plant), as: :turbo_stream
     assert_response :success
     assert_equal Date.current, @plant.reload.caught_up_on
+    assert_includes response.body, 'target="plants-tracking-bar"'
 
     post start_tracking_plant_path(@plant), as: :turbo_stream
     assert_response :success
     assert @plant.reload.tracking?
     assert_not_nil @plant.tracking_started_at
+    assert_includes response.body, 'target="plants-tracking-bar"'
 
     post stop_tracking_plant_path(@plant), as: :turbo_stream
     assert_response :success
     assert @plant.reload.untracked?
     assert_nil @plant.tracking_started_at
+    assert_includes response.body, 'target="plants-tracking-bar"'
   end
 
   test "cross-project member actions are rejected (IDOR protection)" do
@@ -74,6 +77,17 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
     assert a.reload.tracking?
     assert_not foreign.reload.tracking?
 
+    # Calling bulk_start_tracking again keeps existing session progress
+    started_at = a.tracking_started_at
+    Watering.create!(plant: a, watered_at: Time.current)
+    assert_equal 1, a.session_waterings_count
+    travel 1.hour do
+      post bulk_start_tracking_plants_path, params: { plant_ids: [a.id] }
+      assert_redirected_to plants_path
+      assert_equal started_at, a.reload.tracking_started_at
+      assert_equal 1, a.session_waterings_count
+    end
+
     post bulk_stop_tracking_plants_path, params: { plant_ids: [a.id, foreign.id] }
     assert_redirected_to plants_path
     assert a.reload.untracked?
@@ -103,6 +117,15 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
     }
     assert_redirected_to settings_path
     assert_equal "instructions_only", @project.reload.tracking_mode
+  end
+
+  test "update_tracking_settings rejects invalid tracking_mode gracefully without 500" do
+    patch update_tracking_settings_plants_path, params: {
+      project: { tracking_mode: "not_a_real_mode" }
+    }
+    assert_redirected_to plants_path
+    assert flash[:alert].present?
+    assert_equal "track_all", @project.reload.tracking_mode
   end
 
   test "plants index renders view switcher, catch-up banner when overdue, and calibration prompt in baseline_rotation" do
@@ -157,6 +180,8 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
       get url
       assert_response :success, "Expected 200 OK for #{url}"
       assert_select ".index-toolbar", 1, "Expected .index-toolbar on #{url}"
+      assert_select ".index-toolbar-count", text: /\A\(\d+\)\z/,
+        message: "Expected integer count (not a hash) on #{url}"
     end
   end
 end

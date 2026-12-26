@@ -3,7 +3,7 @@
 <div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-locations">
   <%= render "shared/index_toolbar",
       title: t('layouts.application.locations'),
-      count: @locations.size,
+      count: @locations.length,
       secondary_link: (@locations.any? ? link_to("🗺️ #{t('layouts.application.zones')}", zones_path, class: "index-secondary-btn") : nil),
       new_path: new_location_path,
       new_label: t('.new_location') %>

@@ -8,6 +8,8 @@ export default class extends Controller {
   static targets = ["expandBtn"]
 
   toggle(event) {
+    // Allow Ctrl/Cmd/Shift/Alt/middle-click to open links in a new tab naturally.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (event.button != null && event.button !== 0)) return
     // Let multi-select mode own clicks when active.
     if (this.element.closest(".selection-mode")) return
     // Detailed Cards view is always expanded — let links work normally.

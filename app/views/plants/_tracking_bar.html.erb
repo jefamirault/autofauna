@@ -2,7 +2,7 @@
     Stays completely quiet when nothing needs attention; surfaces catch-up when
     overdue plants exist and calibration suggestions when rotation slots are open. %>
 <% if can_edit? %>
-  <div class="tracking-region">
+  <div id="plants-tracking-bar" class="tracking-region">
     <% if @overdue_count > 0 %>
       <div class="tracking-banner tracking-banner--catchup" role="region" aria-label="<%= t('plants.tracking.catchup_region') %>">
         <div class="tracking-banner-body">

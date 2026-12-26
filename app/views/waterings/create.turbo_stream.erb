@@ -1,3 +1,8 @@
 <%= turbo_stream.replace_all "##{dom_id(@watering.plant)}" do %>
-  <%= render "plants/plant_row", plant: @watering.plant, just_watered: @watering %>
+  <%= render "plants/plant_row", plant: @watering.plant, just_watered: @watering, session_count: @session_watering_counts&.fetch(@watering.plant_id, nil) %>
+<% end %>
+<% if @tracking_bar_loaded %>
+  <%= turbo_stream.replace "plants-tracking-bar" do %>
+    <%= render "plants/tracking_bar" %>
+  <% end %>
 <% end %>
