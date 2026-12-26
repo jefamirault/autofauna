@@ -101,6 +101,16 @@ class ApplicationController < ActionController::Base
   end
   helper_method :user_signed_in?
 
+  # Dev login skips the password, so it is only for a browser on this machine. A tunnel
+  # or proxy (ngrok) also connects from 127.0.0.1: refuse anything forwarded, and any
+  # host that isn't localhost in case the proxy doesn't add a forwarding header.
+  def dev_login_available?
+    Rails.env.local? && request.local? && request.forwarded_for.nil? &&
+      request.x_forwarded_host.blank? &&
+      %w[localhost 127.0.0.1 [::1]].include?(request.host)
+  end
+  helper_method :dev_login_available?
+
   def show_project_ui?
     current_user&.advanced_mode?
   end

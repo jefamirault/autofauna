@@ -21,7 +21,7 @@
 
 ## Checks before a PR
 
-- `bin/rails test` green (the only `bin/rails` command it may run); list any migration Jef must run
+- `bin/rails test` green (besides tests and a dev server, it runs no `bin/rails` commands); list any migration Jef must run
 - CLAUDE.md invariants: `set_*` scoped through `current_project`, `replace_all` on the plants index
 - New user-facing strings in both `en.yml` and `es.yml`
 
