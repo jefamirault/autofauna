@@ -115,7 +115,7 @@ sourced; `.env` has CRLF endings). Server: `AUTOFAUNA_SERVER` (default: the `ser
 (`/home/deploy/autofauna`). Prod DB: `AUTOFAUNA_PROD_DB` (`autofauna`), `_PROD_DB_USER` (`deploy`),
 `_PROD_DB_HOST` (`127.0.0.1`); the password comes from `~/.pgpass` on the server. Dev DB: `.env`'s
 `DATABASE`, `DATABASE_USER`, `DATABASE_PASSWORD`. Prod restore service commands:
-`AUTOFAUNA_SIDEKIQ_STOP` / `_START` (`sudo systemctl stop|start sidekiq`), `AUTOFAUNA_APP_RESTART`
+`AUTOFAUNA_SIDEKIQ_STOP` / `_START` (`sudo systemctl stop|start sidekiq-autofauna`), `AUTOFAUNA_APP_RESTART`
 (`touch …/current/tmp/restart.txt`). `AUTOFAUNA_BACKUP_DIR` moves the backups.
 
 **Dev load** (`--sync`, `--restore dev`): dumps the current dev DB to
