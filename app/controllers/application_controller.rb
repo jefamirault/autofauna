@@ -106,6 +106,7 @@ class ApplicationController < ActionController::Base
   # host that isn't localhost in case the proxy doesn't add a forwarding header.
   def dev_login_available?
     Rails.env.local? && request.local? && request.forwarded_for.nil? &&
+      request.x_forwarded_host.blank? &&
       %w[localhost 127.0.0.1 [::1]].include?(request.host)
   end
   helper_method :dev_login_available?

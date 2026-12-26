@@ -73,6 +73,11 @@ class DevSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_refused
   end
 
+  test "refuses a forwarded host that claims to be localhost" do
+    host! "tunnel.example.com"
+    assert_refused env: { "HTTP_X_FORWARDED_HOST" => "localhost" }
+  end
+
   private
 
   # The login page hides the button and a direct POST is a 404.
