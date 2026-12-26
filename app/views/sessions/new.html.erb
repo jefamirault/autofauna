@@ -1,6 +1,10 @@
 <div class="settings-card auth-card">
   <h1><%= t 'welcome' %></h1>
 
+  <% if dev_login_available? %>
+    <%= button_to 'Dev login', dev_login_path, class: 'saveButton', form: { class: 'button_to dev-login', data: { turbo: false } } %>
+  <% end %>
+
   <%= form_with model: @user || User.new, url: session_path do |form| %>
     <div class="field">
       <%= form.label :email, t('email') %>

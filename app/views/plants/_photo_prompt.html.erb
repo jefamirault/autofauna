@@ -1,0 +1,36 @@
+<%# Plants due for a photo, inside the index tracking bar. Rendered only for editors. %>
+<% if @photo_due_plants.any? %>
+  <% shown = @photo_due_plants.first(6) %>
+  <details class="tracking-banner tracking-banner--prompt" open>
+    <summary class="tracking-prompt-summary">
+      <span class="tracking-banner-icon" aria-hidden="true">📷</span>
+      <span class="tracking-prompt-title"><%= t('plants.photos.prompt_title', count: @photo_due_plants.size) %></span>
+      <span class="tracking-prompt-chevron" aria-hidden="true">▾</span>
+    </summary>
+    <div class="tracking-prompt-body">
+      <p class="tracking-prompt-hint"><%= t('plants.photos.prompt_hint') %></p>
+      <div class="tracking-suggestions">
+        <% shown.each do |plant| %>
+          <%= link_to new_plant_photo_path(plant, return_to: "plants"), class: "tracking-suggestion-chip", data: { turbo_frame: "_top" } do %>
+            <span class="tracking-suggestion-thumb">
+              <%= image_tag plant.display_graphic || "plant_graphics/placeholder.png", alt: "" %>
+            </span>
+            <span class="tracking-suggestion-info">
+              <span class="tracking-suggestion-name">#<%= plant.uid %> <%= plant.name %></span>
+              <span class="tracking-suggestion-reason"><%= photo_due_text(plant) %></span>
+            </span>
+          <% end %>
+        <% end %>
+      </div>
+      <div class="tracking-prompt-actions">
+        <% if @photo_due_plants.size > shown.size %>
+          <%= link_to t('plants.photos.show_all'), plants_path(search: "is:needs_photo"),
+                class: "tracking-btn tracking-btn--secondary", data: { turbo_frame: "_top" } %>
+        <% end %>
+        <%= button_to t('plants.photos.not_now'), snooze_photo_prompts_plants_path(search: @search.presence),
+              class: "tracking-btn tracking-btn--secondary", title: t('plants.photos.not_now_hint'),
+              form: { data: { turbo_frame: "_top" } } %>
+      </div>
+    </div>
+  </details>
+<% end %>

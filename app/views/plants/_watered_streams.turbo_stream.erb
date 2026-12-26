@@ -8,3 +8,8 @@
 <%= turbo_stream.replace dom_id(plant, :show) do %>
   <%= render plant, just_watered: watering %>
 <% end %>
+<% if @tracking_bar_loaded %>
+  <%= turbo_stream.replace "plants-tracking-bar" do %>
+    <%= render "plants/tracking_bar" %>
+  <% end %>
+<% end %>

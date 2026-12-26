@@ -52,6 +52,14 @@
   <% end %>
 </div>
 
+<% if current_project && can_edit? %>
+  <div class="settings-card">
+    <h2>🎯 <%= t('plants.tracking.settings_title') %></h2>
+    <p><%= t('plants.tracking.settings_intro') %></p>
+    <%= render "plants/tracking_settings_form", return_to: "settings" %>
+  </div>
+<% end %>
+
 
 <% unless current_user.guest? %>
   <%# === Email Notifications Card === %>

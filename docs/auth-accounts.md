@@ -40,6 +40,14 @@ then destroys the data in the background. See `docs/background-jobs.md`.
 - **`ux_mode`:** include `ux_mode: "redirect"` in the manual `initialize()` calls to match the
   HTML config, or the flow breaks.
 
+## Dev login (development only)
+
+The login page has a **Dev login** button that signs in without credentials
+(`DevSessionsController`). It uses the `DEV_LOGIN_EMAIL` account (set it in `.env`), else the oldest
+admin, else the oldest non-guest user; disabled accounts are skipped. The route is not drawn in
+production, and `dev_login_available?` limits it to a browser on the same machine at a localhost
+address, so it does not work through ngrok or from a phone.
+
 ## Testing auth
 
 Controller tests authenticate via the `sign_in(user)` helper (POSTs to `session_url`). The session

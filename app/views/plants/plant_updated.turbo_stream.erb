@@ -1,0 +1,12 @@
+<%# Updates every rendering of a plant card (triple-rendered), its show view, and the index tracking bar. %>
+<%= turbo_stream.replace_all "##{dom_id(@plant)}" do %>
+  <%= render "plants/plant_row", plant: @plant, session_count: @session_watering_counts&.fetch(@plant.id, nil) %>
+<% end %>
+<%= turbo_stream.replace dom_id(@plant, :show) do %>
+  <%= render @plant %>
+<% end %>
+<% if @tracking_bar_loaded %>
+  <%= turbo_stream.replace "plants-tracking-bar" do %>
+    <%= render "plants/tracking_bar" %>
+  <% end %>
+<% end %>

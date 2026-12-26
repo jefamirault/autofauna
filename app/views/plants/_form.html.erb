@@ -107,6 +107,18 @@
     <div class="range-label">days</div>
   </div>
 
+  <div class="field-row">
+    <div class="field-row-item">
+      <%= form.label :photo_milestone, "🌱 #{t('plants.photos.recent_milestone')}" %>
+      <%= form.select :photo_milestone, photo_milestone_options(PhotoSchedule::MILESTONE_CHECKPOINTS.keys), include_blank: t('plants.form.none') %>
+    </div>
+    <div class="field-row-item">
+      <%= form.label :photo_milestone_on, t('plants.photos.milestone_date') %>
+      <%= form.date_field :photo_milestone_on, max: Time.zone.today %>
+    </div>
+  </div>
+  <small><%= t('plants.photos.recent_milestone_hint') %></small>
+
   <% recipes = feature_enabled?(:use_fertilizers) ? current_project.recipes.order(:name) : [] %>
   <% unless recipes.empty? %>
     <div class="field">

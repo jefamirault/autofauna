@@ -37,10 +37,24 @@
         <div class="watering-suggestion">
           <% if watered_today %>
             🕐 <strong><%= t('plants.index.watered_today') %>!</strong>
+          <% elsif !@plant.actively_tracked? %>
+            💧 <%= @plant.time_until_watering_text.html_safe %>
           <% else %>
             🕐 <%= @plant.time_until_watering_text.html_safe %>
           <% end %>
         </div>
+        <% if @plant.tracking? && @plant.tracking_started_at.present? %>
+          <div class="plant-show-tracking-note">
+            🎯 <%= t('plants.tracking.show_active_banner',
+                     count: @plant.session_waterings_count,
+                     required: @plant.baseline_waterings_required) %>
+          </div>
+        <% elsif @plant.baselined? %>
+          <div class="plant-show-baseline-note">
+            ✓ <%= t('plants.tracking.baselined_badge') %>
+            <% if @plant.watering_instruction_text.present? %> · <%= @plant.watering_instruction_text %><% end %>
+          </div>
+        <% end %>
         <% if @plant.min_watering_freq.nil? %>
           <div class="watering-frequency-prompt">
             <%= link_to "⏳ Set watering frequency", edit_plant_path(@plant) %>
@@ -130,6 +144,18 @@
       <div class="plant-detail-actions">
         <%= link_to "✏️ #{t('plants.show.edit_this_plant')}", edit_plant_path(@plant), class: 'link' %>
         <%= link_to "📈 #{t('plants.show.export_plant')}", plant_path(@plant, format: :json), class: 'link' %>
+        <% if can_edit? %>
+          <% if @plant.actively_tracked? && @plant.late_days > 0 %>
+            <%= button_to "✓ #{t('plants.tracking.mark_up_to_date')}", mark_up_to_date_plant_path(@plant), method: :post, class: 'link buttonLink' %>
+          <% end %>
+          <% unless current_project.instructions_only? %>
+            <% if @plant.tracking? %>
+              <%= button_to "⏹ #{t('plants.tracking.stop_tracking')}", stop_tracking_plant_path(@plant), method: :post, class: 'link buttonLink' %>
+            <% else %>
+              <%= button_to "🎯 #{t(@plant.baselined? ? 'plants.tracking.recalibrate' : 'plants.tracking.start_tracking')}", start_tracking_plant_path(@plant), method: :post, class: 'link buttonLink' %>
+            <% end %>
+          <% end %>
+        <% end %>
         <% if @plant.snoozed? %>
           <span class="snooze-status">😴 Snoozed until <%= @plant.snoozed_until.strftime('%a, %b %-d') %></span>
           <%= button_to "☀️ Remove Snooze", unsnooze_plant_path(@plant), method: :delete, class: 'link buttonLink snooze-btn' %>
@@ -145,7 +171,7 @@
           </div>
         <% end %>
         <% sharing_active = @plant.shared? || @plant.view_shared? %>
-        <a href="#" class="link sharing-toggle<%= ' sharing-active' if sharing_active %>" data-action="click->sharing-toggle#toggle" data-sharing-toggle-target="button" style="opacity: <%= sharing_active ? '1' : '0.7' %>"><%= sharing_active ? "🔓 Sharing Enabled" : "🔒 Sharing Disabled" %></a>
+        <%= render "plants/sharing_toggle_button", plant: @plant %>
       </div>
 
       <div class="share-cards" data-sharing-toggle-target="cards" <%= 'style="display: none;"'.html_safe unless sharing_active %>>

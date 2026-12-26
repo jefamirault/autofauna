@@ -168,7 +168,10 @@ export default class extends Controller {
       groups: list(card.dataset.groups),
       pot: card.dataset.pot || "",
       status: card.dataset.status,
-      snoozed: card.dataset.snoozed === "true"
+      snoozed: card.dataset.snoozed === "true",
+      trackingState: card.dataset.trackingState || "untracked",
+      needsBaseline: card.dataset.needsBaseline === "true",
+      needsPhoto: card.dataset.needsPhoto === "true"
     }))
   }
 

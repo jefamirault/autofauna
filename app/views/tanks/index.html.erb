@@ -1,13 +1,15 @@
-<% content_for :title, "Tanks" %>
+<% content_for :title, t('layouts.application.tanks') %>
 
-<%= link_to "➕ New Tank", new_tank_path, class: 'link' %>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-tanks">
+  <%= render "shared/index_toolbar",
+      title: t('layouts.application.tanks'),
+      count: @tanks.size,
+      new_path: new_tank_path,
+      new_label: t('shared.index.new_tank') %>
 
-<div class="resource-cards">
-  <% @tanks.each do |tank| %>
-    <%= render tank %>
-  <% end %>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @tanks.each do |tank| %>
+      <%= render tank %>
+    <% end %>
+  </div>
 </div>
-
-<% if @tanks.any? %>
-  <%= link_to "➕ New Tank", new_tank_path, class: 'link' %>
-<% end %>

@@ -10,8 +10,19 @@
 -- without regenerating it (a missing file renders as a blank image).
 --
 -- Every attachable model, scoped to the user's projects (projects.owner_id):
--- Plant (:custom_image, PlantGraphics), Location and Tank (:picture,
--- HasPicture). Add new attachable models here or their uploads won't sync.
+-- Plant (:custom_image, PlantGraphics), PlantPhoto, Location and Tank
+-- (:picture, HasPicture). Add new attachable models here or their uploads
+-- won't sync.
+
+-- Snapshots older than the photo history migration have no plant_photos table,
+-- and naming a missing table is an error even in a branch that never runs.
+SELECT to_regclass('plant_photos') IS NOT NULL AS has_plant_photos \gset
+\if :has_plant_photos
+  \set plant_photo_rows 'SELECT id, plant_id FROM plant_photos'
+\else
+  \set plant_photo_rows 'SELECT NULL::bigint AS id, NULL::bigint AS plant_id WHERE false'
+\endif
+
 WITH user_projects AS (
   SELECT p.id FROM projects p JOIN users u ON u.id = p.owner_id
   WHERE u.email = :'email'
@@ -20,6 +31,9 @@ originals AS (
   SELECT a.blob_id FROM active_storage_attachments a
   WHERE (a.record_type = 'Plant'
          AND a.record_id IN (SELECT id FROM plants WHERE project_id IN (SELECT id FROM user_projects)))
+     OR (a.record_type = 'PlantPhoto'
+         AND a.record_id IN (SELECT pp.id FROM (:plant_photo_rows) pp JOIN plants p ON p.id = pp.plant_id
+                             WHERE p.project_id IN (SELECT id FROM user_projects)))
      OR (a.record_type = 'Location'
          AND a.record_id IN (SELECT id FROM locations WHERE project_id IN (SELECT id FROM user_projects)))
      OR (a.record_type = 'Tank'

@@ -6,6 +6,9 @@ class Location < ApplicationRecord
   has_many :tanks
   has_many :location_supplies, dependent: :destroy
   belongs_to :project
+
+  include ProjectScoped
+  validates_same_project :zone
   validates_presence_of :name
   validates :color, format: { with: /\A#[0-9A-F]{6}\z/i }, allow_blank: true
 
@@ -37,5 +40,9 @@ class Location < ApplicationRecord
 
   def self.ransackable_attributes(auth_object = nil)
     %w[name zone_id color]
+  end
+
+  def self.ransackable_associations(auth_object = nil)
+    %w[zone]
   end
 end

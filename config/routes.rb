@@ -65,6 +65,8 @@ Rails.application.routes.draw do
   resources :sensors
   resources :zones
   resource :session
+  # One-click sign-in; must never exist in production.
+  post 'dev_login', to: 'dev_sessions#create' if Rails.env.local?
   resources :registrations
   resource :password
   resource :password_reset
@@ -85,21 +87,32 @@ Rails.application.routes.draw do
     post 'quick_water'
     resources :log_entries
     resources :soil_moisture_readings
+    resources :photos, controller: 'plant_photos', except: [:index, :show]
     collection do
       get :suggest_graphic
       post :bulk_water
       post :bulk_archive
       post :bulk_set_location
+      post :mark_all_up_to_date
+      post :bulk_mark_up_to_date
+      post :bulk_start_tracking
+      post :bulk_stop_tracking
+      post :snooze_photo_prompts
+      patch :update_tracking_settings
     end
     member do
       post 'share', to: 'plants#create_share', as: 'create_share'
       delete 'share', to: 'plants#revoke_share', as: 'revoke_share'
+      patch 'share', to: 'plants#update_share', as: 'update_share'
       post 'regenerate_share', to: 'plants#regenerate_share', as: 'regenerate_share'
       post 'view_share', to: 'plants#create_view_share', as: 'create_view_share'
       delete 'view_share', to: 'plants#revoke_view_share', as: 'revoke_view_share'
       post 'regenerate_view_share', to: 'plants#regenerate_view_share', as: 'regenerate_view_share'
       post 'snooze', to: 'plants#snooze', as: 'snooze'
       delete 'snooze', to: 'plants#unsnooze', as: 'unsnooze'
+      post 'mark_up_to_date', to: 'plants#mark_up_to_date', as: 'mark_up_to_date'
+      post 'start_tracking', to: 'plants#start_tracking', as: 'start_tracking'
+      post 'stop_tracking', to: 'plants#stop_tracking', as: 'stop_tracking'
     end
   end
 

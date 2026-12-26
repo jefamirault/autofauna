@@ -25,7 +25,7 @@ class ZonesController < ApplicationController
 
   # POST /zones or /zones.json
   def create
-    @zone = Zone.new(zone_params)
+    @zone = current_project.zones.new(zone_params)
 
     respond_to do |format|
       if @zone.save
@@ -69,6 +69,6 @@ class ZonesController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def zone_params
-      params.expect(zone: [ :name, :project_id, :description ])
+      params.expect(zone: [ :name, :description ])
     end
 end

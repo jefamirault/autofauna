@@ -1,7 +1,7 @@
 class PlantsController < ApplicationController
   before_action :authenticate
   before_action :set_project
-  before_action :set_plant, only: %i[ show edit update destroy create_share revoke_share regenerate_share create_view_share revoke_view_share regenerate_view_share snooze unsnooze ]
+  before_action :set_plant, only: %i[ show edit update destroy create_share revoke_share update_share regenerate_share create_view_share revoke_view_share regenerate_view_share snooze unsnooze mark_up_to_date start_tracking stop_tracking ]
   before_action :authorize_viewer, only: [:index, :show]
   before_action :authorize_editor, except: [:index, :show]
 
@@ -16,7 +16,7 @@ class PlantsController < ApplicationController
     @watering = @plant.quick_water!
 
     respond_to do |format|
-      format.turbo_stream
+      format.turbo_stream { load_tracking_bar_state }
       format.html { redirect_to plants_path }
     end
   end
@@ -26,7 +26,7 @@ class PlantsController < ApplicationController
     @watered = current_project.plants.where(id: bulk_ids).map { |p| p.quick_water!(overrides: watering_overrides) }
 
     respond_to do |format|
-      format.turbo_stream
+      format.turbo_stream { load_tracking_bar_state }
       format.html { redirect_to plants_path, notice: t('plants.bulk.watered', count: @watered.size) }
     end
   end
@@ -48,15 +48,75 @@ class PlantsController < ApplicationController
       notice: t('plants.bulk.relocated', count: count, name: location&.name || t('plants.index.no_location'))
   end
 
+  # POST /plants/mark_all_up_to_date
+  def mark_all_up_to_date
+    count = current_project.mark_all_plants_up_to_date!
+    redirect_to plants_path(forward_params), notice: t('plants.tracking.marked_all_up_to_date', count: count)
+  end
+
+  # POST /plants/bulk_mark_up_to_date
+  def bulk_mark_up_to_date
+    plants = current_project.plants.where(id: bulk_ids)
+    plants.find_each(&:mark_up_to_date!)
+    redirect_to plants_path(forward_params), notice: t('plants.tracking.marked_up_to_date_bulk', count: plants.size)
+  end
+
+  # POST /plants/bulk_start_tracking
+  def bulk_start_tracking
+    plants = current_project.plants.where(id: bulk_ids)
+    started = 0
+    plants.find_each { |p| started += 1 if p.start_tracking! }
+    redirect_to plants_path(forward_params), notice: t('plants.tracking.started_bulk', count: started)
+  end
+
+  # POST /plants/bulk_stop_tracking
+  def bulk_stop_tracking
+    plants = current_project.plants.where(id: bulk_ids)
+    plants.find_each(&:stop_tracking!)
+    redirect_to plants_path(forward_params), notice: t('plants.tracking.stopped_bulk', count: plants.size)
+  end
+
+  # POST /plants/snooze_photo_prompts — "Not now" on the photo prompt: hide every due plant for a week.
+  def snooze_photo_prompts
+    current_project.plants.where(archived: false).includes(:project).select(&:needs_photo?).each(&:snooze_photo_prompt!)
+    redirect_to plants_path(forward_params), notice: t('plants.photos.snoozed')
+  end
+
+  # PATCH /plants/update_tracking_settings
+  def update_tracking_settings
+    if current_project.update(tracking_settings_params)
+      dest = params[:return_to] == "settings" ? settings_path : plants_path(forward_params)
+      redirect_to dest, notice: t('plants.tracking.settings_saved')
+    else
+      dest = params[:return_to] == "settings" ? settings_path : plants_path(forward_params)
+      redirect_to dest, alert: current_project.errors.full_messages.to_sentence
+    end
+  end
+
   # GET /plants or /plants.json
   # Renders every active plant; the `search` query string (issue #102) is evaluated client-side
   # by location_filter_controller, so filtering never round-trips to the server.
   def index
     @search = PlantSearchQuery.from_params(params, current_project)
-    @plants = current_project.plants.where(archived: false)
-                             .order(:date_max_watering, :date_min_watering)
-                             .includes(:location, :recipe, :plant_recipes, :recipes, :plant_groups,
-                                       last_watering: [:recipe_batch, :recipe_source])
+    base_scope = current_project.plants.where(archived: false)
+    ordered_scope = case current_project.tracking_mode
+                    when "baseline_rotation", "manual_select"
+                      base_scope.order(
+                        Arel.sql("CASE WHEN plants.tracking_state = #{Plant.tracking_states[:tracking]} THEN 0 ELSE 1 END ASC"),
+                        :date_max_watering, :date_min_watering, :uid
+                      )
+                    when "instructions_only"
+                      base_scope.order(
+                        Arel.sql("CASE WHEN plants.min_watering_freq IS NULL THEN 1 ELSE 0 END ASC"),
+                        :min_watering_freq, :uid
+                      )
+                    else
+                      base_scope.order(:date_max_watering, :date_min_watering)
+                    end
+    @plants = ordered_scope.includes(:project, :location, :recipe, :plant_recipes, :recipes, :plant_groups,
+                                     last_watering: [:recipe_batch, :recipe_source])
+
+    load_tracking_bar_state(@plants)
 
     # Location filter buttons, by plant count (descending). Counts are recomputed client-side
     # against the current query; these are the unfiltered starting values.
@@ -127,7 +187,7 @@ class PlantsController < ApplicationController
     @q = current_project.plants.ransack(params['q'])
 
     @q.sorts = ['date_max_watering asc', 'date_min_watering asc'] if @q.sorts.empty?
-    @plants = @q.result(distinct: true)
+    @plants = @q.result(distinct: true).includes(:project, :location, :recipe, :last_watering)
 
     respond_to do |format|
       format.json { @plants = current_project.plants }
@@ -138,6 +198,8 @@ class PlantsController < ApplicationController
   # GET /plants/1 or /plants/1.json
   def show
     @log_entries = @plant.log_entries.reverse
+
+    @photos = @plant.plant_photos.newest_first.with_attached_picture
 
     # Combine log entries, waterings, and standalone moisture readings into a single timeline
     log_items = @log_entries.map { |entry| { type: :log_entry, date: entry.timestamp, object: entry } }
@@ -162,6 +224,7 @@ class PlantsController < ApplicationController
 
     respond_to do |format|
       if @plant.save
+        @plant.record_main_image_as_photo!
         assign_plant_recipes(@plant)
         assign_plant_groups(@plant)
         format.html { redirect_to plant_url(@plant), notice: t('plants.messages.create_success') }
@@ -178,6 +241,7 @@ class PlantsController < ApplicationController
     respond_to do |format|
       if @plant.update(plant_params)
         purge_custom_image_if_requested(@plant)
+        @plant.record_main_image_as_photo!
         assign_plant_recipes(@plant)
         assign_plant_groups(@plant)
         format.html { redirect_to plant_url(@plant), notice: t('plants.messages.update_success') }
@@ -237,6 +301,15 @@ class PlantsController < ApplicationController
     end
   end
 
+  # PATCH /plants/:id/share — set (or clear) the date the watering link's sitter is needed until.
+  def update_share
+    @plant.update!(share_ends_on: params[:share_ends_on].presence)
+    respond_to do |format|
+      format.turbo_stream
+      format.html { redirect_to plant_path(@plant), notice: t('plants.messages.share_updated', default: 'Watering link updated') }
+    end
+  end
+
   def regenerate_share
     @plant.regenerate_share_token!
     respond_to do |format|
@@ -287,6 +360,39 @@ class PlantsController < ApplicationController
     end
   end
 
+  def mark_up_to_date
+    @plant.mark_up_to_date!
+    respond_to do |format|
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
+      format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.marked_up_to_date', name: @plant.name) }
+    end
+  end
+
+  def start_tracking
+    @plant.start_tracking!
+    respond_to do |format|
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
+      format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.started_one', name: @plant.name) }
+    end
+  end
+
+  def stop_tracking
+    @plant.stop_tracking!
+    respond_to do |format|
+      format.turbo_stream do
+        load_tracking_bar_state
+        render "plants/plant_updated"
+      end
+      format.html { redirect_back fallback_location: plant_path(@plant), notice: t('plants.tracking.stopped_one', name: @plant.name) }
+    end
+  end
+
   private
     # Use callbacks to share common setup or constraints between actions.
     def set_plant
@@ -295,7 +401,11 @@ class PlantsController < ApplicationController
 
     def set_project
       if params[:project_id]
-        set_current_project Project.find(params[:project_id])
+        # Switching projects (projects index links here) must not select a project the
+        # user isn't a member of: that would persist a foreign project in their cookie.
+        project = Project.find(params[:project_id])
+        raise ActiveRecord::RecordNotFound unless authorized?(current_user, :viewer, project)
+        set_current_project project
       elsif current_project.nil?
         auto_select_project(current_user)
         redirect_to new_session_path unless current_project
@@ -307,7 +417,7 @@ class PlantsController < ApplicationController
       # NOTE: project_id is intentionally NOT permitted — the plant's project is set
       # from current_project (create) / fixed on the record (update). Permitting it
       # would let a client create or move a plant into another tenant's project.
-      params.require(:plant).permit(:name, :uid, :zone_id, :location_id, :pot, :archived, :min_watering_freq, :max_watering_freq, :manual_watering_frequency, :graphic, :custom_image, :notifications_enabled, :recipe_id)
+      params.require(:plant).permit(:name, :uid, :zone_id, :location_id, :pot, :archived, :min_watering_freq, :max_watering_freq, :manual_watering_frequency, :graphic, :custom_image, :notifications_enabled, :recipe_id, :photo_milestone, :photo_milestone_on)
     end
 
     # Purge the uploaded image when the form asked to remove it and no replacement was uploaded.
@@ -360,5 +470,16 @@ class PlantsController < ApplicationController
     # Carry search/filter context through bulk redirects so the reloaded index keeps state.
     def forward_params
       params.permit(:search).to_h
+    end
+
+    def tracking_settings_params
+      params.require(:project).permit(
+        :tracking_mode,
+        :tracking_batch_size,
+        :baseline_waterings_required,
+        :baseline_refresh_days,
+        :photo_prompts_enabled,
+        :photo_interval_months
+      )
     end
 end

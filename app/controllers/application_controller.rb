@@ -99,7 +99,65 @@ class ApplicationController < ActionController::Base
   def user_signed_in?
     current_user.present?
   end
+
+  def load_tracking_bar_state(plants = nil)
+    return unless current_project
+    if @search.nil? && request.referer.present?
+      begin
+        referer_query = Rack::Utils.parse_nested_query(URI.parse(request.referer).query.to_s)
+        @search = referer_query["search"].presence
+      rescue URI::InvalidURIError
+        @search = nil
+      end
+    end
+    plants ||= current_project.plants.where(archived: false).includes(:project)
+    @session_watering_counts = preload_session_watering_counts(plants)
+    @overdue_plants = plants.select do |p|
+      p.overdue_for_catch_up?(session_count: @session_watering_counts[p.id] || 0)
+    end
+    @overdue_count = @overdue_plants.size
+    @max_late_days = @overdue_plants.map(&:late_days).max || 0
+    @active_tracking_plants = plants.select(&:tracking?)
+    @tracking_slots_remaining = current_project.tracking_slots_remaining
+    @suggested_tracking_plants = if @tracking_slots_remaining > 0
+      current_project.suggested_plants_for_tracking(limit: @tracking_slots_remaining).includes(:location)
+    else
+      []
+    end
+    @photo_due_plants = plants.select(&:needs_photo?)
+                              .sort_by { |p| [p.photo_due_reason == :milestone ? 0 : 1, p.photo_due_on, p.uid.to_i] }
+    @tracking_bar_loaded = true
+  end
+
+  # Single query computing distinct session watering dates for all actively tracking plants.
+  def preload_session_watering_counts(plants)
+    tracking_plants = plants.select { |p| p.tracking? && p.tracking_started_at.present? }
+    return {} if tracking_plants.empty?
+
+    started_by_id = tracking_plants.to_h { |p| [p.id, p.tracking_started_at.beginning_of_minute] }
+    min_start = started_by_id.values.min
+    rows = current_project.waterings
+                          .where(plant_id: started_by_id.keys)
+                          .where("waterings.watered_at >= ?", min_start)
+                          .reorder(nil)
+                          .pluck(:plant_id, :watered_at)
+    dates_by_id = Hash.new { |h, k| h[k] = Set.new }
+    rows.each do |pid, watered_at|
+      dates_by_id[pid] << watered_at.to_date if watered_at >= started_by_id[pid]
+    end
+    dates_by_id.transform_values(&:size)
+  end
   helper_method :user_signed_in?
+
+  # Dev login skips the password, so it is only for a browser on this machine. A tunnel
+  # or proxy (ngrok) also connects from 127.0.0.1: refuse anything forwarded, and any
+  # host that isn't localhost in case the proxy doesn't add a forwarding header.
+  def dev_login_available?
+    Rails.env.local? && request.local? && request.forwarded_for.nil? &&
+      request.x_forwarded_host.blank? &&
+      %w[localhost 127.0.0.1 [::1]].include?(request.host)
+  end
+  helper_method :dev_login_available?
 
   def show_project_ui?
     current_user&.advanced_mode?

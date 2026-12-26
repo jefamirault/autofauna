@@ -178,6 +178,7 @@ class Watering < ApplicationRecord
       plant.update last_watering: most_recent
     end
     plant.update_watering_dates
+    plant.evaluate_tracking_progress! if plant.tracking?
   end
 
   def create_moisture_readings

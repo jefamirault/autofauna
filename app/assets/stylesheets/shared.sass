@@ -90,7 +90,7 @@ h2
   margin: .5em 0 .5em .65em
 
 main
-  &.sessions, &.registrations, &.passwords, &.password_resets, &.settings, &.weather, &.plants, &.waterings, &.tanks, &.locations, &.zones, &.sensors, &.sensor_types, &.water_tests, &.recipes, &.recipe_sources, &.recipe_batches, &.onboarding, &.soil_moisture_readings, &.log_entries
+  &.sessions, &.registrations, &.passwords, &.password_resets, &.settings, &.weather, &.plants, &.waterings, &.tanks, &.locations, &.zones, &.sensors, &.sensor_types, &.water_tests, &.recipes, &.recipe_sources, &.recipe_batches, &.onboarding, &.soil_moisture_readings, &.plant_photos, &.log_entries
     label
       display: block
       font-size: 85%
@@ -171,7 +171,7 @@ main
           @media (max-width: 600px)
             width: calc(100% - 2rem)
             margin: 0 1rem
-  &.tanks, &.locations, &.zones, &.sensors, &.sensor_types, &.water_tests, &.recipes, &.recipe_sources, &.recipe_batches, &.soil_moisture_readings, &.log_entries
+  &.tanks, &.locations, &.zones, &.sensors, &.sensor_types, &.water_tests, &.recipes, &.recipe_sources, &.recipe_batches, &.soil_moisture_readings, &.plant_photos, &.log_entries
     &.new, &.edit, &.create, &.update
       section#primary
         background: transparent
@@ -440,6 +440,9 @@ table.yellow
 
     &.auth-heading-sm
       font-size: 1.5em
+
+  .dev-login
+    margin-bottom: 1.25rem
 
   form
     text-align: left
@@ -973,9 +976,12 @@ p.large
     color: white
     text-decoration: none
 .link.sharing-toggle
+  opacity: 0.7
   &:hover
     background: #517c68
+    opacity: 1
   &.sharing-active
+    opacity: 1
     background: #1ba562
     &:hover
       background: #1ba562
@@ -1130,41 +1136,219 @@ table.timeline
     div
       margin: 2px 0
 
-// Generic resource index cards
+// Standardized resource index toolbar & cards (modeled after Plants index)
+.resource-index-page
+  padding: 0 0.25rem
+
+.index-toolbar
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 0.75rem
+  flex-wrap: wrap
+  padding: 0.35rem 0.5rem 0.85rem
+
+.index-toolbar-heading
+  min-width: 0
+
+.index-toolbar-title
+  margin: 0
+  padding: 0 !important
+  font-size: 1.45rem
+  font-weight: 500
+  color: #1C2B29
+  display: flex
+  align-items: baseline
+  gap: 0.4rem
+  flex-wrap: wrap
+
+.index-toolbar-count
+  font-size: 0.95rem
+  font-weight: 400
+  color: #566764
+
+.index-toolbar-subtitle
+  margin: 0.25rem 0 0
+  font-size: 0.9rem
+  color: #566764
+
+.index-toolbar-actions
+  display: flex
+  align-items: center
+  gap: 0.5rem
+  flex-wrap: wrap
+  margin-left: auto
+
+.index-primary-btn
+  display: inline-flex
+  align-items: center
+  gap: 0.3rem
+  padding: 0.45rem 0.95rem
+  border-radius: 999px
+  background: $green
+  color: white !important
+  font-size: 0.9rem
+  font-weight: 500
+  text-decoration: none !important
+  white-space: nowrap
+  transition: background 0.14s ease
+  &:hover
+    background: $darkgreen
+    text-decoration: none !important
+
+.index-secondary-btn
+  display: inline-flex
+  align-items: center
+  gap: 0.3rem
+  padding: 0.42rem 0.8rem
+  border-radius: 999px
+  background: $lightblue
+  color: $blue !important
+  font-size: 0.88rem
+  font-weight: 500
+  text-decoration: none !important
+  white-space: nowrap
+  &:hover
+    background: rgba(14, 72, 123, 0.18)
+
+.index-section-heading
+  font-size: 1.05rem
+  font-weight: 600
+  color: #3a4c49
+  margin: 1rem 0.5rem 0.5rem
+
+.index-footer-card
+  margin-top: 1.25rem
+
+// Generic resource index cards (supports Grid and List modes via index-view controller)
 .resource-cards
   display: flex
   flex-direction: column
   gap: 0.5rem
+  padding: 0 0.5rem
+
+  &.is-grid
+    display: grid
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr))
+    gap: 0.75rem
+    align-items: stretch
+
+  &.is-list
+    display: flex
+    flex-direction: column
+    gap: 0.4rem
 
 .resource-card
-  display: block
-  background: $lightblue
-  border-left: 4px solid $blue
-  border-radius: 8px
-  padding: 0.75rem 1rem
+  --card-accent: #{$blue}
+  display: flex
+  flex-direction: column
+  justify-content: center
+  background: linear-gradient(105deg, color-mix(in srgb, var(--card-accent) 11%, transparent) 0%, rgba(255, 255, 255, 0) 48%), #fdfdfc
+  border: 1px solid color-mix(in srgb, var(--card-accent) 18%, transparent)
+  border-left: 4px solid var(--card-accent)
+  border-radius: 10px
+  padding: 0.75rem 0.95rem
   text-decoration: none
   color: inherit
+  min-width: 0
+  transition: border-color 0.14s ease, box-shadow 0.14s ease
   &:hover
-    filter: brightness(0.95)
+    border-color: color-mix(in srgb, var(--card-accent) 44%, transparent)
+    box-shadow: 0 3px 10px rgba(20, 45, 35, 0.08)
     text-decoration: none
+  &.is-muted
+    opacity: 0.72
+  .resource-card-body
+    min-width: 0
+    flex: 1
   .resource-card-name
-    font-size: 1.1em
-    font-weight: 500
-    color: #333
+    display: flex
+    align-items: center
+    gap: 0.4rem
+    font-size: 1.02rem
+    font-weight: 600
+    color: #1C2B29
+    min-width: 0
   .resource-card-meta
-    color: #666
-    font-size: 0.95em
-    margin-top: 0.25rem
+    display: flex
+    flex-wrap: wrap
+    align-items: center
+    gap: 0.35rem 0.55rem
+    color: #566764
+    font-size: 0.88rem
+    margin-top: 0.3rem
+    min-width: 0
+  .resource-card-desc
+    color: #6b7a77
+    font-size: 0.84rem
   &.with-photo
     display: flex
+    flex-direction: row
     align-items: center
     gap: 0.85rem
   .resource-card-photo
-    width: 3.5rem
-    height: 3.5rem
+    width: 3.75rem
+    height: 3.75rem
     flex-shrink: 0
     object-fit: cover
-    border-radius: 6px
+    border-radius: 7px
+
+.resource-cards.is-grid
+  .resource-card.with-photo
+    flex-direction: column
+    align-items: stretch
+    padding: 0
+    overflow: hidden
+    gap: 0
+    .resource-card-photo,
+    .resource-card-diagram
+      width: 100%
+      height: 8.5rem
+      border-radius: 0
+      border: none
+      border-bottom: 1px solid color-mix(in srgb, var(--card-accent) 16%, transparent)
+    .resource-card-body
+      padding: 0.65rem 0.85rem
+
+.resource-cards.is-list
+  .resource-card
+    flex-direction: row
+    align-items: center
+    padding: 0.55rem 0.85rem
+    gap: 0.75rem
+    .resource-card-body
+      display: flex
+      align-items: center
+      justify-content: space-between
+      gap: 0.75rem
+      flex-wrap: wrap
+    .resource-card-meta
+      margin-top: 0
+    .resource-card-photo,
+    .resource-card-diagram
+      width: 2.75rem
+      height: 2.75rem
+
+.resource-meta-pill
+  display: inline-flex
+  align-items: center
+  padding: 0.08rem 0.45rem
+  border-radius: 999px
+  background: rgba(14, 72, 123, 0.08)
+  color: $blue
+  font-size: 0.78rem
+  font-weight: 500
+  white-space: nowrap
+
+.resource-meta-pill--critical
+  background: rgba(198, 40, 40, 0.12)
+  color: #b71c1c
+  font-weight: 600
+
+.resource-meta-pill--soon
+  background: rgba(230, 81, 0, 0.12)
+  color: #bf360c
+  font-weight: 600
 
 // Show page photo (click opens the image-lightbox) — shared by tanks & locations
 .tank-photo, .location-photo
@@ -1434,6 +1618,53 @@ main.plants
       cursor: pointer
       &:hover
         background: #a52f2f
+
+// Watering link: sitting period ("Sharing since", "Needed until")
+.share-period-form
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0.5rem 1rem
+  margin-top: 0.75rem
+  font-size: 0.9rem
+  .share-period-since
+    color: #5a6560
+  .share-period-until
+    display: inline-flex
+    align-items: center
+    gap: 0.4rem
+    input[type=date]
+      width: auto
+      padding: 0.25rem 0.4rem
+      font-size: 0.9rem
+  .share-period-saved
+    color: #1ba562
+    font-weight: 500
+  input[type=submit].share-period-save
+    width: auto
+    margin: 0
+    padding: 4px 12px
+    font-size: 0.85rem
+    background: #517c68
+    color: white
+    border: none
+    border-radius: 6px
+    cursor: pointer
+    &:hover
+      background: #1ba562
+
+// Shared plant page: schedule list + muted notes (inside .sp panels)
+.sitter-dates
+  margin: 0 0 0.5rem
+  padding-left: 1.4rem
+  li
+    padding: 0.15rem 0
+  .sitter-next
+    font-weight: 600
+.sitter-note
+  margin: 0
+  color: #5a6560
+  font-size: 0.9rem
 
 .share-link-input
   flex: 1
@@ -1728,6 +1959,20 @@ main.plants
   color: white
   height: 4.5rem
 
+  // #logoContainer's main styles are scoped to .sidebarNav, so the shared
+  // layout styles its own (otherwise the 460px icon renders full size).
+  #logoContainer
+    display: flex
+    align-items: center
+    gap: 0.6rem
+    height: 100%
+    img
+      height: 2.5rem
+      width: auto
+    #logoText
+      font-size: 1.4rem
+      font-weight: 500
+
   .login-link
     color: rgba(255, 255, 255, 0.85)
     padding: 0.5rem 1rem
@@ -1957,3 +2202,199 @@ main.plants
   display: inline-block
   vertical-align: -0.18em
   flex-shrink: 0
+
+// Shared plant page (watering / viewing link). Built for a helper on a phone:
+// photo, status and one big Water button above the fold; everything else in
+// collapsible panels. Two columns (photo left, sticky) from tablet width up.
+.shared-view .sp
+  max-width: 640px
+  margin: 0 auto
+  padding: 1rem 0 2.5rem
+  display: grid
+  grid-template-columns: 1fr
+  gap: 1rem 2.5rem
+
+  // Tablet portrait stays one column (bigger photo); landscape tablet / desktop split.
+  @media (min-width: 600px)
+    padding-top: 1.5rem
+  @media (min-width: 1000px)
+    max-width: 1120px
+    grid-template-columns: minmax(320px, 5fr) 6fr
+    align-items: start
+    padding-top: 2rem
+
+  .sp-photo
+    position: relative
+    display: flex
+    align-items: center
+    justify-content: center
+    aspect-ratio: 4 / 3
+    max-height: 36vh
+    width: 100%
+    @media (min-width: 600px)
+      max-height: 44vh
+    border-radius: 18px
+    overflow: hidden
+    background: radial-gradient(circle at 50% 40%, #f4faf5 0%, #d3e3d8 100%)
+    box-shadow: 0 2px 10px rgba(0, 54, 45, 0.12)
+    @media (min-width: 1000px)
+      aspect-ratio: 1 / 1
+      max-height: calc(100vh - 8rem)
+      position: sticky
+      top: 1.5rem
+    img
+      display: block
+    &.is-photo img
+      width: 100%
+      height: 100%
+      object-fit: cover
+    &.is-graphic img
+      width: 72%
+      height: 72%
+      object-fit: contain
+      image-rendering: pixelated
+    img.sp-photo-placeholder
+      opacity: 0.5
+
+  .sp-body
+    display: flex
+    flex-direction: column
+    gap: 0.85rem
+    min-width: 0
+
+  .sp-heading
+    .sp-name
+      margin: 0
+      font-size: clamp(1.9rem, 5.5vw, 2.8rem)
+      line-height: 1.1
+    .sp-where
+      margin: 0.3rem 0 0
+      color: #5a6560
+
+  .sp-status
+    padding: 0.9rem 1.15rem
+    border-radius: 14px
+    border-left: 5px solid $green
+    background: $lightgreen
+    p
+      margin: 0
+    .sp-status-main
+      font-size: 1.35rem
+      font-weight: 500
+      color: $darkgreen
+    .sp-status-sub
+      font-size: 1rem
+      font-weight: 400
+      color: #5a6560
+      margin-left: 0.3rem
+    .sp-status-next
+      margin-top: 0.3rem
+      color: #3d4a44
+    &.sp-status--due
+      border-left-color: #c0392b
+      background: #fbe9e7
+      .sp-status-main
+        color: #8e2a1f
+    &.sp-status--done
+      border-left-color: #1ba562
+      background: #e3f4ea
+
+  .sp-water-form
+    margin: 0
+  .sp-water-btn
+    width: 100%
+    min-height: 4.25rem
+    display: flex
+    align-items: center
+    justify-content: center
+    gap: 0.6rem
+    padding: 0.75rem 1rem
+    border: none
+    border-radius: 16px
+    background: $green
+    color: white
+    font-family: Roboto, verdana, sans-serif
+    font-size: 1.45rem
+    font-weight: 600
+    cursor: pointer
+    box-shadow: 0 3px 12px rgba(0, 77, 64, 0.3)
+    transition: background 0.12s, transform 0.08s
+    -webkit-tap-highlight-color: transparent
+    .sp-drop
+      width: 1.6rem
+      height: 1.6rem
+    &:hover
+      background: #00695a
+    &:active
+      transform: scale(0.98)
+    &:disabled
+      opacity: 0.6
+      cursor: progress
+    &.is-again
+      min-height: 3.25rem
+      background: white
+      color: $green
+      border: 2px solid $green
+      box-shadow: none
+      font-size: 1.15rem
+      &:hover
+        background: #f0f6f3
+
+  .sp-amount, .sp-hint
+    margin: -0.25rem 0 0
+    text-align: center
+    color: #3d4a44
+
+  .sp-panel
+    background: white
+    border: 1px solid #dbe4df
+    border-radius: 14px
+    > summary
+      display: flex
+      align-items: center
+      gap: 0.4rem
+      min-height: 3rem
+      padding: 0 1.1rem
+      font-weight: 600
+      cursor: pointer
+      list-style: none
+      user-select: none
+      &::-webkit-details-marker
+        display: none
+      &::after
+        content: "▾"
+        margin-left: auto
+        color: #7a8a82
+        transition: transform 0.12s
+    &[open] > summary::after
+      transform: rotate(180deg)
+    .sp-count
+      font-weight: 400
+      color: #7a8a82
+      font-size: 0.9em
+    .sp-panel-body
+      padding: 0 1.1rem 1rem
+
+  .sp-facts .info-row
+    display: flex
+    justify-content: space-between
+    gap: 1rem
+    padding: 0.45rem 0
+    border-bottom: 1px solid #edf1ef
+    &:last-child
+      border-bottom: none
+    .label
+      font-weight: 500
+
+  .sp-form
+    form > div
+      margin-bottom: 0.75rem
+    input, select, textarea
+      width: 100%
+      box-sizing: border-box
+    .saveButton
+      width: 100%
+      padding: 0.9rem 1rem
+
+  .timeline
+    width: 100%

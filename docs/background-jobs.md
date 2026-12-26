@@ -6,8 +6,8 @@
 - **Scheduled jobs:** `PlantNotificationJob` runs hourly (cron via sidekiq-cron).
 - **Queues:** `default`, `mailers`.
 - **Dev workflow:** start Redis + `bundle exec sidekiq` in a separate terminal.
-- **Production:** managed via capistrano-sidekiq (systemd service) — see `docs/deployment.md` for
-  the systemd unit, stale-process caveat, and debugging commands.
+- **Production:** the system unit `sidekiq-autofauna`, restarted by a Capistrano hook on every
+  deploy. See `docs/deployment.md` for the unit, the sudoers grant and debugging commands.
 
 ## Async work triggered elsewhere
 

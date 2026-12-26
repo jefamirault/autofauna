@@ -1764,3 +1764,1112 @@ turbo-frame#plants-results[aria-busy]
   @media (max-width: 600px)
     td:first-child
       white-space: normal
+
+// Unified view & density toggles (Gallery / Cards / List + Density + New Plant CTA).
+// Visible across desktop, tablet, and mobile.
+.card-layout-toggles
+  display: inline-flex
+  align-items: center
+  gap: 0.45rem
+  margin-left: auto
+  flex-wrap: wrap
+
+.layout-seg
+  display: inline-flex
+  border-radius: 999px
+  background: $lightblue
+  overflow: hidden
+  padding: 2px
+
+.layout-seg-btn
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  gap: 0.35rem
+  padding: 0.4rem 0.7rem
+  border: none
+  border-radius: 999px
+  background: transparent
+  color: $blue
+  cursor: pointer
+  line-height: 1
+  font-size: 0.85rem
+  font-weight: 500
+  font-family: inherit
+  transition: background 0.14s ease, color 0.14s ease
+  svg
+    width: 1rem
+    height: 1rem
+    flex-shrink: 0
+  &:hover
+    background: rgba(14, 72, 123, 0.15)
+  &.active
+    background: $blue
+    color: white
+
+.layout-seg-label
+  @media (max-width: 720px)
+    display: none
+
+.density-toggle-btn
+  border-radius: 999px
+  background: $lightblue
+  padding: 0.45rem 0.65rem
+  html.plant-view-list &
+    display: none
+
+// ---------------------------------------------------------------------------
+// Tracking banners, calibration prompt & settings drawer (_tracking_bar.html.erb)
+// ---------------------------------------------------------------------------
+.tracking-region
+  display: flex
+  flex-direction: column
+  gap: 0.55rem
+  margin: 0 0.75rem 0.65rem
+
+.tracking-banner
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 0.75rem
+  flex-wrap: wrap
+  padding: 0.7rem 0.95rem
+  border-radius: 10px
+  border: 1px solid rgba(0, 77, 64, 0.14)
+  border-left: 4px solid $green
+  background: #fdfdfc
+
+.tracking-banner--catchup
+  border-color: rgba(176, 124, 0, 0.25)
+  border-left-color: #B07C00
+  background: rgba(206, 154, 0, 0.1)
+
+.tracking-banner-body
+  display: flex
+  align-items: center
+  gap: 0.6rem
+  min-width: 0
+  flex: 1
+
+.tracking-banner-icon
+  font-size: 1.15rem
+  flex-shrink: 0
+
+.tracking-banner-copy
+  display: flex
+  flex-wrap: wrap
+  align-items: baseline
+  gap: 0.35rem
+  color: #1C2B29
+  font-size: 0.94rem
+
+.tracking-banner-sub
+  color: #6b5314
+  font-size: 0.9em
+
+.tracking-banner-actions
+  display: flex
+  align-items: center
+  gap: 0.45rem
+  flex-wrap: wrap
+
+.tracking-btn
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  gap: 0.35rem
+  padding: 0.45rem 0.9rem
+  border-radius: 999px
+  border: 1px solid transparent
+  font-family: inherit
+  font-size: 0.88rem
+  font-weight: 500
+  cursor: pointer
+  white-space: nowrap
+  transition: background 0.15s ease, border-color 0.15s ease
+
+.tracking-btn--primary
+  background: $green
+  color: white
+  &:hover
+    background: #00362d
+
+.tracking-btn--secondary
+  background: white
+  color: $blue
+  border-color: rgba(14, 72, 123, 0.3)
+  &:hover
+    background: $lightblue
+
+// Calibration prompt (baseline_rotation mode)
+.tracking-banner--prompt
+  display: block
+  padding: 0
+  background: rgba(0, 77, 64, 0.045)
+  border-color: rgba(0, 77, 64, 0.16)
+  border-left: 4px solid $green
+
+.tracking-prompt-summary
+  display: flex
+  align-items: center
+  gap: 0.5rem
+  padding: 0.65rem 0.95rem
+  cursor: pointer
+  list-style: none
+  font-weight: 600
+  color: #1C2B29
+  font-size: 0.94rem
+  &::-webkit-details-marker
+    display: none
+
+.tracking-prompt-chevron
+  margin-left: auto
+  color: #566764
+  transition: transform 0.15s ease
+
+.tracking-banner--prompt[open] .tracking-prompt-chevron
+  transform: rotate(180deg)
+
+.tracking-prompt-body
+  padding: 0 0.95rem 0.85rem
+
+.tracking-prompt-hint
+  margin: 0 0 0.6rem
+  font-size: 0.88rem
+  color: #465855
+  line-height: 1.4
+
+.tracking-suggestions
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr))
+  gap: 0.45rem
+  margin-bottom: 0.7rem
+
+// Beat `main.plants label { display: block }` in shared.sass so checkbox/radio
+// sits inline on the left of its chip/option content.
+main.plants label.tracking-suggestion-chip,
+.tracking-suggestion-chip
+  display: flex
+  align-items: center
+  gap: 0.5rem
+  padding: 0.4rem 0.55rem
+  border-radius: 8px
+  border: 1px solid rgba(0, 77, 64, 0.15)
+  background: white
+  cursor: pointer
+  min-width: 0
+  color: inherit
+  font-size: inherit
+  &:hover
+    border-color: $green
+  input[type="checkbox"]
+    width: auto
+    flex-shrink: 0
+    transform: scale(1.1)
+    accent-color: $green
+
+.tracking-suggestion-thumb
+  width: 2rem
+  height: 2rem
+  flex-shrink: 0
+  display: flex
+  align-items: center
+  justify-content: center
+  border-radius: 5px
+  background: rgba(0, 77, 64, 0.04)
+  overflow: hidden
+  img
+    width: 100%
+    height: 100%
+    object-fit: contain
+
+.tracking-suggestion-info
+  display: flex
+  flex-direction: column
+  min-width: 0
+  flex: 1
+
+.tracking-suggestion-name
+  font-size: 0.86rem
+  font-weight: 600
+  color: #1C2B29
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+.tracking-suggestion-reason
+  font-size: 0.76rem
+  color: #566764
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+
+.tracking-prompt-actions
+  display: flex
+  justify-content: flex-start
+
+// Tracking settings drawer
+.tracking-settings-drawer
+  border-radius: 10px
+  border: 1px solid rgba(0, 77, 64, 0.13)
+  background: #f8faf9
+
+.tracking-settings-summary
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 0.5rem
+  padding: 0.48rem 0.85rem
+  cursor: pointer
+  list-style: none
+  font-size: 0.88rem
+  color: #2c4944
+  &::-webkit-details-marker
+    display: none
+  &:hover
+    background: rgba(0, 77, 64, 0.04)
+
+.tracking-mode-pill
+  font-weight: 600
+  color: $green
+
+.tracking-settings-toggle-text
+  color: $blue
+  font-size: 0.84rem
+  font-weight: 500
+
+.tracking-settings-panel
+  padding: 0.75rem 0.9rem 0.9rem
+  border-top: 1px solid rgba(0, 77, 64, 0.1)
+  background: white
+  border-radius: 0 0 10px 10px
+
+.tracking-mode-options
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr))
+  gap: 0.5rem
+  margin-bottom: 0.75rem
+
+main.plants label.tracking-mode-option,
+main.settings label.tracking-mode-option,
+.tracking-mode-option
+  display: flex
+  align-items: flex-start
+  gap: 0.55rem
+  padding: 0.6rem 0.75rem
+  border-radius: 8px
+  border: 1px solid rgba(0, 77, 64, 0.16)
+  background: #fdfdfc
+  cursor: pointer
+  color: inherit
+  font-size: inherit
+  transition: border-color 0.14s ease, background 0.14s ease
+  &:hover
+    border-color: $green
+  &.is-selected, &:has(input:checked)
+    border-color: $green
+    background: rgba(0, 77, 64, 0.06)
+  input[type="radio"]
+    width: auto
+    flex-shrink: 0
+    margin-top: 0.2rem
+    accent-color: $green
+
+.tracking-mode-copy
+  display: flex
+  flex-direction: column
+  gap: 0.2rem
+  min-width: 0
+
+.tracking-mode-title
+  font-size: 0.9rem
+  font-weight: 600
+  color: #1C2B29
+  display: flex
+  align-items: center
+  gap: 0.4rem
+  flex-wrap: wrap
+
+.tracking-recommended-tag
+  font-size: 0.72rem
+  font-weight: 600
+  padding: 0.08rem 0.42rem
+  border-radius: 999px
+  background: rgba(0, 77, 64, 0.12)
+  color: $green
+
+.tracking-mode-desc
+  font-size: 0.81rem
+  color: #566764
+  line-height: 1.35
+
+.tracking-calibration-params
+  display: flex
+  flex-wrap: wrap
+  gap: 0.75rem
+  margin-bottom: 0.75rem
+
+.tracking-param-field
+  display: flex
+  flex-direction: column
+  gap: 0.2rem
+  min-width: 150px
+  label
+    font-size: 0.8rem
+    color: #566764
+  input
+    max-width: 110px
+
+.tracking-save-btn
+  padding: 0.5rem 1.15rem
+  border: none
+  border-radius: 999px
+  background: $green
+  color: white
+  font-family: inherit
+  font-size: 0.9rem
+  font-weight: 500
+  cursor: pointer
+  &:hover
+    background: #00362d
+
+// Photo prompt settings
+.tracking-photo-params
+  display: flex
+  flex-wrap: wrap
+  align-items: flex-end
+  gap: 0.5rem 1.25rem
+  margin-bottom: 0.75rem
+  padding-top: 0.75rem
+  border-top: 1px solid rgba(0, 77, 64, 0.1)
+  .tracking-mode-desc
+    flex-basis: 100%
+    margin: 0
+
+main.plants label.tracking-photo-toggle,
+main.settings label.tracking-photo-toggle,
+.tracking-photo-toggle
+  display: flex
+  align-items: center
+  gap: 0.5rem
+  padding-bottom: 0.4rem
+  color: #1C2B29
+  font-size: 0.9rem
+  cursor: pointer
+  input[type="checkbox"]
+    width: auto
+    flex-shrink: 0
+    accent-color: $green
+
+a.tracking-suggestion-chip
+  text-decoration: none
+
+// Photo history strip (plants/_photos.html.erb)
+.plant-photos-due
+  margin: 0.4rem 0
+  color: $green
+  font-weight: 500
+
+.plant-photos
+  display: flex
+  gap: 0.75rem
+  margin: 0.5rem 0 1rem
+  padding: 0 0 0.5rem
+  overflow-x: auto
+  list-style: none
+  li
+    display: flex
+    flex-direction: column
+    flex: 0 0 9.5rem
+    gap: 0.15rem
+    font-size: 0.82rem
+  img
+    width: 9.5rem
+    height: 9.5rem
+    object-fit: cover
+    border-radius: 8px
+    cursor: zoom-in
+  a.link
+    margin: 0.2rem 0 0
+    text-align: center
+
+.plant-photo-caption
+  font-weight: 600
+  color: #1C2B29
+
+.plant-photo-notes
+  color: #465855
+
+// Show-page tracking notes
+.plant-show-tracking-note
+  margin-top: 0.35rem
+  padding: 0.35rem 0.6rem
+  border-radius: 6px
+  background: rgba(0, 77, 64, 0.1)
+  color: $green
+  font-size: 0.88rem
+  font-weight: 500
+
+.plant-show-baseline-note
+  margin-top: 0.3rem
+  font-size: 0.86rem
+  color: #3f5b55
+  font-weight: 500
+
+// ---------------------------------------------------------------------------
+// Shared card elements (header, expand toggle, tracking pills, expanded footer)
+// ---------------------------------------------------------------------------
+.plant-card-header
+  display: flex
+  align-items: center
+  gap: 0.4rem
+  min-width: 0
+
+.plant-card-list-summary
+  display: none
+  align-items: center
+  gap: 0.55rem
+  min-width: 0
+  flex-shrink: 1
+  font-size: 0.88rem
+  color: #566764
+
+.plant-card-list-status
+  font-weight: 500
+  color: #1C2B29
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+  &.needs_water
+    color: $yellow
+  &.normal
+    color: $blue
+
+.plant-card-list-location
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+  color: #566764
+  font-size: 0.85em
+
+.plant-card-expand-btn
+  display: none
+  align-items: center
+  justify-content: center
+  flex-shrink: 0
+  width: 1.65rem
+  height: 1.65rem
+  margin-left: auto
+  padding: 0
+  border: none
+  border-radius: 999px
+  background: transparent
+  color: #566764
+  font-size: 0.9rem
+  cursor: pointer
+  transition: transform 0.15s ease, background 0.14s ease
+  &:hover
+    background: rgba(0, 77, 64, 0.08)
+    color: #1C2B29
+  &:focus-visible
+    outline: 2px solid $blue
+    outline-offset: 1px
+
+.plant-card.is-expanded .plant-card-expand-btn
+  transform: rotate(180deg)
+
+.plant-card-corner-badge
+  display: none
+  position: absolute
+  top: 0.4rem
+  left: 0.4rem
+  padding: 0.12rem 0.45rem
+  border-radius: 999px
+  font-size: 0.72rem
+  font-weight: 600
+  line-height: 1.35
+  pointer-events: none
+  z-index: 2
+
+.plant-card-corner-badge--tracking
+  background: rgba(0, 77, 64, 0.9)
+  color: white
+
+.plant-card-corner-badge--due
+  background: #B07C00
+  color: white
+  width: 1.4rem
+  height: 1.4rem
+  padding: 0
+  justify-content: center
+  line-height: 1
+
+.plant-card-corner-badge--snoozed
+  background: rgba(80, 90, 95, 0.82)
+  color: white
+
+.plant-card-tracking-row
+  margin-bottom: 0.3rem
+
+.plant-card-tracking-pill
+  display: inline-flex
+  align-items: center
+  gap: 0.25rem
+  padding: 0.1rem 0.48rem
+  border-radius: 999px
+  background: rgba(0, 77, 64, 0.12)
+  color: $green
+  font-size: 0.76rem
+  font-weight: 600
+  white-space: nowrap
+
+.plant-card-baseline-pill
+  display: inline-flex
+  align-items: center
+  gap: 0.2rem
+  padding: 0.08rem 0.45rem
+  border-radius: 999px
+  background: rgba(14, 72, 123, 0.08)
+  color: $blue
+  font-size: 0.75rem
+  font-weight: 500
+  white-space: nowrap
+
+.plant-card-expanded-actions
+  display: none
+  align-items: center
+  gap: 0.45rem
+  flex-wrap: wrap
+  margin-top: 0.55rem
+  padding-top: 0.5rem
+  border-top: 1px solid rgba(0, 77, 64, 0.1)
+  form.button_to
+    display: inline-flex
+    margin: 0
+
+.plant-card-open-link
+  display: inline-flex
+  align-items: center
+  padding: 0.25rem 0.65rem
+  border-radius: 999px
+  background: $lightblue
+  color: $blue
+  font-size: 0.82rem
+  font-weight: 600
+  text-decoration: none
+  &:hover
+    background: rgba(14, 72, 123, 0.18)
+    text-decoration: none
+
+.plant-card-mini-btn
+  padding: 0.24rem 0.6rem
+  border-radius: 999px
+  border: 1px solid rgba(0, 77, 64, 0.22)
+  background: white
+  color: #1C2B29
+  font-family: inherit
+  font-size: 0.8rem
+  font-weight: 500
+  cursor: pointer
+  &:hover
+    background: rgba(0, 77, 64, 0.08)
+
+// ---------------------------------------------------------------------------
+// VIEW MODE 1 (DEFAULT): Gallery — photo-first tiles, click-to-expand
+// ---------------------------------------------------------------------------
+html.plant-view-gallery
+  .plant-cards
+    display: grid
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr))
+    grid-auto-flow: dense
+    gap: 0.65rem
+    align-items: start
+
+  &.plant-density-comfortable .plant-cards
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr))
+    gap: 0.85rem
+
+  .plant-card
+    position: relative
+    display: flex
+    flex-direction: column
+    flex-wrap: nowrap
+    min-height: 0
+    background: #ffffff
+    border: 1px solid color-mix(in srgb, var(--hue) 18%, transparent)
+    border-left: 3px solid var(--hue)
+    border-radius: 10px
+    cursor: pointer
+    transition: border-color 0.15s ease, box-shadow 0.15s ease
+    &:hover
+      border-color: color-mix(in srgb, var(--hue) 42%, transparent)
+      box-shadow: 0 3px 10px rgba(20, 45, 35, 0.08)
+
+  .plant-card-graphic-col
+    position: relative
+    flex: 0 0 auto
+    width: 100%
+    max-width: none
+    aspect-ratio: 4 / 5
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 5%, #f8faf9) 0%, #f5f8f7 100%)
+    overflow: hidden
+
+  &.plant-density-comfortable .plant-card-graphic-col
+    aspect-ratio: 3 / 4
+
+  .plant-card-graphic
+    width: 100%
+    height: 100%
+    padding: 0.4rem
+    box-sizing: border-box
+    img
+      width: 100%
+      height: 100%
+      max-height: 100%
+      object-fit: contain
+
+  .plant-card-corner-badge
+    display: inline-flex
+    align-items: center
+
+  .plant-card-body
+    display: flex
+    flex-direction: column
+    padding: 0.45rem 0.55rem 0.5rem
+    flex: 0 0 auto
+
+  .plant-card-header
+    align-items: flex-start
+    gap: 0.25rem
+
+  .plant-card-name
+    flex: 1
+    min-width: 0
+    margin-bottom: 0
+    padding: 0
+    font-size: 0.9rem
+    line-height: 1.25
+    display: -webkit-box
+    -webkit-line-clamp: 2
+    -webkit-box-orient: vertical
+    overflow: hidden
+
+  .plant-card-expand-btn
+    display: inline-flex
+    width: 1.4rem
+    height: 1.4rem
+
+  // Collapsed by default: only image + #uid + title
+  .plant-card-details
+    display: none
+    padding: 0.5rem 0 0
+    margin-top: 0.45rem
+    border-top: 1px solid rgba(0, 77, 64, 0.1)
+    font-size: 0.88rem
+
+  .plant-card-watering
+    font-size: 0.92rem
+    margin-bottom: 0.35rem
+    white-space: normal
+
+  .plant-card-meta
+    font-size: 0.86rem
+    gap: 0.22rem
+
+  // Compact floating 1-tap water drop in the top-right corner of the photo plate
+  .plant-card-water-wrap
+    position: absolute
+    top: 0.4rem
+    right: 0.4rem
+    z-index: 3
+    border-radius: 999px
+    box-shadow: 0 1px 4px rgba(15, 35, 30, 0.16)
+
+  .plant-card-water-col
+    min-width: 0
+    width: 2.15rem
+    height: 2.15rem
+    padding: 0
+    border: 1px solid color-mix(in srgb, var(--hue) 26%, transparent)
+    border-radius: 999px
+    background: rgba(255, 255, 255, 0.92)
+    color: var(--hue-ink)
+    button[type="submit"]
+      padding: 0
+      width: 100%
+      height: 100%
+      justify-content: center
+    &.watered
+      background: $green
+      color: white
+      border-color: $green
+      &:hover
+        background: #00362d
+    &:hover
+      background: white
+
+  .water-icon
+    width: 1.15rem
+    height: 1.15rem
+
+  .plant-card-water-helper,
+  .plant-card-edit-watering
+    display: none
+
+  // Expanded state: spans 2 columns with a side-by-side layout on wider grids
+  // so it stays compact vertically and leaves minimal empty gap in its row.
+  // Explicitly pin grid-column/grid-row to override the legacy >=1200px 3-column
+  // card rules (which otherwise put graphic in col 2, body in col 3, and push the
+  // abs-positioned water wrap into a hidden row 2 / col 3 containing block).
+  .plant-card.is-expanded
+    grid-column: span 2
+    border-color: color-mix(in srgb, var(--hue) 50%, transparent)
+    box-shadow: 0 6px 18px rgba(20, 45, 35, 0.12)
+    @media (min-width: 601px)
+      display: grid
+      grid-template-columns: 9.5rem minmax(0, 1fr)
+      grid-template-rows: auto
+      align-items: stretch
+      .plant-card-graphic-col
+        grid-column: 1
+        grid-row: 1
+        aspect-ratio: auto
+        height: 100%
+        min-height: 10rem
+      .plant-card-body
+        grid-column: 2
+        grid-row: 1
+        padding: 0.65rem 0.75rem
+      .plant-card-water-wrap
+        grid-column: auto
+        grid-row: auto
+        position: absolute
+        top: 0.4rem
+        right: 0.4rem
+      .plant-card-header
+        padding-right: 2.6rem
+    .plant-card-name
+      display: block
+      -webkit-line-clamp: unset
+      overflow: visible
+    .plant-card-details
+      display: flex
+    .plant-card-expanded-actions
+      display: flex
+
+  // Selection mode checkbox floats cleanly at top-left over the tile
+  .selection-mode .plant-card-select
+    grid-column: auto
+    grid-row: auto
+    position: absolute
+    top: 0.4rem
+    left: 0.4rem
+    z-index: 4
+    flex: none
+    padding: 0.2rem
+    border-radius: 6px
+    background: rgba(255, 255, 255, 0.92)
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16)
+
+  .selection-mode .plant-card-corner-badge
+    left: 2.5rem
+
+  @media (max-width: 600px)
+    .plant-cards
+      grid-template-columns: repeat(2, minmax(0, 1fr))
+      gap: 0.5rem
+      padding: 0 0.4rem
+    &.plant-density-comfortable .plant-cards
+      grid-template-columns: repeat(2, minmax(0, 1fr))
+    .plant-card-body
+      display: flex
+      padding: 0.45rem 0.5rem
+    .plant-card-name
+      order: unset
+      padding: 0
+      font-size: 0.88rem
+    .plant-card-graphic-col
+      order: unset
+    .plant-card-details
+      order: unset
+      padding: 0.45rem 0 0
+      border-top: 1px solid rgba(0, 77, 64, 0.1)
+    .plant-card-watering
+      font-size: 0.88rem
+    .plant-card-meta
+      font-size: 0.82rem
+    .plant-card-water-wrap
+      order: unset
+      position: absolute
+      top: 0.35rem
+      right: 0.35rem
+
+// ---------------------------------------------------------------------------
+// VIEW MODE 2: Detailed Cards — full info visible at a glance
+// ---------------------------------------------------------------------------
+html.plant-view-cards
+  .plant-card-expand-btn,
+  .plant-card-corner-badge
+    display: none
+
+  // Let watering status wrap instead of truncating ("Watering 15…") in narrow grid columns
+  .plant-card-watering
+    white-space: normal
+    overflow: visible
+    text-overflow: clip
+    line-height: 1.3
+
+  .plant-card-expanded-actions
+    display: flex
+    margin-top: 0.45rem
+    padding-top: 0.4rem
+    .plant-card-open-link
+      display: none
+    &:not(:has(button))
+      display: none
+
+  @media (max-width: 600px)
+    .plant-card-header
+      order: 1
+
+  &.plant-density-compact
+    @media (min-width: 1100px)
+      .plant-cards
+        display: grid
+        grid-template-columns: repeat(3, 1fr)
+      .plant-card
+        min-height: 15.5rem
+        grid-template-columns: auto 10.5rem minmax(0, 1fr)
+    @media (min-width: 1600px)
+      .plant-cards
+        grid-template-columns: repeat(4, 1fr)
+
+// ---------------------------------------------------------------------------
+// VIEW MODE 3: List — high-density scannable rows, click-to-expand
+// ---------------------------------------------------------------------------
+html.plant-view-list
+  .plant-cards
+    display: flex
+    flex-direction: column
+    gap: 0.3rem
+
+  .plant-card
+    display: grid
+    grid-template-columns: auto 2.85rem minmax(0, 1fr) auto
+    grid-template-rows: auto auto
+    align-items: center
+    min-height: 0
+    border-radius: 8px
+    background: #ffffff
+    border: 1px solid color-mix(in srgb, var(--hue) 16%, transparent)
+    border-left: 4px solid var(--hue)
+    cursor: pointer
+    &:hover
+      background: color-mix(in srgb, var(--hue) 3%, #ffffff)
+
+  .plant-card-select
+    grid-column: 1
+    grid-row: 1
+
+  .plant-card-graphic-col
+    grid-column: 2
+    grid-row: 1
+    flex: none
+    width: 2.85rem
+    height: 2.85rem
+    max-width: 2.85rem
+    padding: 0
+    align-self: center
+
+  .plant-card-graphic
+    padding: 0.25rem
+    width: 100%
+    height: 100%
+    box-sizing: border-box
+    img
+      width: 100%
+      height: 100%
+      max-height: 100%
+      object-fit: contain
+
+  .plant-card-corner-badge
+    display: none
+
+  .plant-card-body
+    grid-column: 3
+    grid-row: 1
+    display: flex
+    flex-direction: column
+    padding: 0.45rem 0.65rem
+    min-width: 0
+
+  .plant-card-header
+    display: flex
+    align-items: center
+    gap: 0.65rem
+    min-width: 0
+
+  .plant-card-name
+    margin: 0
+    padding: 0
+    font-size: 0.96rem
+    flex: 1 1 11rem
+    min-width: 0
+    white-space: nowrap
+    overflow: hidden
+    text-overflow: ellipsis
+
+  .plant-card-list-summary
+    display: inline-flex
+    flex: 0 1 auto
+    min-width: 0
+
+  .plant-card-expand-btn
+    display: inline-flex
+
+  .plant-card-details
+    display: none
+
+  .plant-card-water-wrap
+    grid-column: 4
+    grid-row: 1
+    align-self: stretch
+
+  .plant-card-water-col
+    flex-direction: row
+    min-width: 0
+    padding: 0.35rem 0.85rem
+    border-left: 1px dashed color-mix(in srgb, var(--hue) 22%, transparent)
+    border-top: none
+    button[type="submit"]
+      flex-direction: row
+      padding: 0.35rem 0.85rem
+
+  .water-icon
+    width: 1.35rem
+    height: 1.35rem
+
+  .plant-card-water-helper
+    margin-top: 0
+    margin-left: 0.4rem
+    font-size: 0.72rem
+
+  .plant-card-edit-watering
+    margin-top: 0
+    margin-left: 0.5rem
+    font-size: 0.76rem
+
+  // Expanded list row reveals details drawer spanning the full width below the row
+  .plant-card.is-expanded
+    .plant-card-body
+      display: contents
+    .plant-card-header
+      grid-column: 3
+      grid-row: 1
+      padding: 0.45rem 0.65rem
+    .plant-card-details
+      display: flex
+      grid-column: 1 / -1
+      grid-row: 2
+      padding: 0.65rem 0.9rem 0.75rem
+      border-top: 1px solid rgba(0, 77, 64, 0.1)
+      background: #f9fbfa
+    .plant-card-meta
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr))
+      gap: 0.35rem 1rem
+    .plant-card-expanded-actions
+      display: flex
+
+  @media (max-width: 720px)
+    .plant-card-header
+      gap: 0.4rem
+    .plant-card-name
+      flex: 1 1 0
+      min-width: 0
+    .plant-card-list-summary
+      flex: 0 0 auto
+    .plant-card-list-location,
+    .plant-card-list-summary .plant-card-baseline-pill,
+    .plant-card-water-helper,
+    .plant-card-edit-watering
+      display: none
+    .plant-card-list-status
+      flex-shrink: 0
+      overflow: visible
+      text-overflow: clip
+      .long-text
+        display: none
+      .short-text
+        display: inline
+    .plant-card-water-col
+      padding: 0.35rem 0.6rem
+      button[type="submit"]
+        padding: 0.35rem 0.6rem
+
+  @media (max-width: 600px)
+    .plant-card
+      display: grid
+      flex-direction: unset
+      grid-template-columns: auto 2.6rem minmax(0, 1fr) auto
+    .plant-card-graphic-col
+      order: unset
+      width: 2.6rem
+      height: 2.6rem
+    .plant-card-body
+      display: flex
+      padding: 0.4rem 0.5rem
+    .plant-card-name
+      order: unset
+      font-size: 0.92rem
+      padding: 0
+    .plant-card-list-summary
+      font-size: 0.8rem
+    .plant-card-water-wrap
+      order: unset
+    .plant-card-water-col
+      border-top: none
+      border-left: 1px dashed color-mix(in srgb, var(--hue) 22%, transparent)
+    .plant-card.is-expanded
+      .plant-card-body
+        display: contents
+      .plant-card-header
+        padding: 0.4rem 0.5rem
+      .plant-card-details
+        order: unset
+        padding: 0.55rem 0.7rem
+      .plant-card-watering
+        font-size: 0.95rem
+      .plant-card-meta
+        font-size: 0.88rem
+
+// Plants archive search row
+.archive-search-row
+  display: flex
+  align-items: center
+  gap: 0.75rem
+  flex-wrap: wrap
+  margin: 0 0.75rem 0.75rem
+
+.archive-search-form
+  display: flex
+  align-items: center
+  gap: 0.35rem
+  flex: 0 1 320px
+  input[type="search"]
+    flex: 1
+    min-width: 0
+    padding: 0.4rem 0.65rem
+    border-radius: 8px
+    border: 1px solid rgba(0, 77, 64, 0.22)
+    font-size: 0.95rem
+  input[type="submit"]
+    width: auto
+    padding: 0.4rem 0.75rem
+    border-radius: 8px
+    border: 1px solid rgba(0, 77, 64, 0.22)
+    background: $lightblue
+    cursor: pointer
+
+.archive-search-status
+  font-size: 0.9rem
+  color: #566764

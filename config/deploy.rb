@@ -41,11 +41,9 @@ append :linked_dirs, 'log', 'tmp/pids', 'tmp/cache', 'tmp/sockets', 'vendor/bund
 # Uncomment the following to require manually verifying the host key before first deploy.
 # set :ssh_options, verify_host_key: :secure
 
-# Sidekiq configuration
-set :init_system, :systemd
-set :sidekiq_config, -> { File.join(shared_path, 'config', 'sidekiq.yml') }
-set :sidekiq_log, -> { File.join(shared_path, 'log', 'sidekiq.log') }
-set :sidekiq_pid, -> { File.join(shared_path, 'tmp', 'pids', 'sidekiq.pid') }
-set :sidekiq_role, :app
-set :sidekiq_processes, 1
-set :sidekiq_service_unit_name, 'sidekiq-autofauna'
+# Sidekiq runs as the system unit below (installed by hand, not by Capistrano).
+# lib/capistrano/tasks/sidekiq.rake restarts it after deploy:publishing and
+# fails the deploy unless it comes back on the new release. See docs/deployment.md.
+set :sidekiq_systemd_unit, 'sidekiq-autofauna'
+set :sidekiq_roles, :app
+set :sidekiq_boot_timeout, 120

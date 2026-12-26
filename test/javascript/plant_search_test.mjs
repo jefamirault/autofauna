@@ -3,10 +3,10 @@
 import { fileURLToPath } from "node:url"
 const s = await import(fileURLToPath(new URL("../../app/javascript/plant_search.js", import.meta.url)))
 const P = [
-  { id: 1, name: "Golden Pothos", uid: 1, location: "Bedroom", recipes: ["Cactus Mix"], groups: ["Herbs"], pot: "6in terracotta", status: "needs_water", snoozed: false },
-  { id: 2, name: "Jade", uid: 22, location: "Living Room", recipes: [], groups: [], pot: "", status: "scheduled", snoozed: false },
-  { id: 3, name: "Basil", uid: 90, location: "", recipes: ["Grow", "Cactus Mix"], groups: ["Herbs", "Kitchen"], pot: "", status: "normal", snoozed: false },
-  { id: 4, name: "Fern", uid: 4, location: "Bedroom", recipes: [], groups: [], pot: "", status: "needs_water", snoozed: true },
+  { id: 1, name: "Golden Pothos", uid: 1, location: "Bedroom", recipes: ["Cactus Mix"], groups: ["Herbs"], pot: "6in terracotta", status: "needs_water", snoozed: false, trackingState: "tracking", needsBaseline: true },
+  { id: 2, name: "Jade", uid: 22, location: "Living Room", recipes: [], groups: [], pot: "", status: "scheduled", snoozed: false, trackingState: "baselined", needsBaseline: false, needsPhoto: true },
+  { id: 3, name: "Basil", uid: 90, location: "", recipes: ["Grow", "Cactus Mix"], groups: ["Herbs", "Kitchen"], pot: "", status: "normal", snoozed: false, trackingState: "untracked", needsBaseline: true },
+  { id: 4, name: "Fern", uid: 4, location: "Bedroom", recipes: [], groups: [], pot: "", status: "needs_water", snoozed: true, trackingState: "untracked", needsBaseline: true },
 ]
 const names = q => P.filter(s.matcher(s.parse(q))).map(p => p.name).join(", ")
 const CASES = [
@@ -34,6 +34,11 @@ const CASES = [
   ["status:overdue", "Golden Pothos"],
   ["is:watered", "Basil"],
   ["is:scheduled", "Jade"],
+  ["is:tracking", "Golden Pothos"],
+  ["is:baselined", "Jade"],
+  ["is:untracked", "Jade, Basil"],
+  ["is:needs_baseline", "Golden Pothos, Basil"],
+  ["is:needs_photo", "Jade"],
   ["-is:due", "Jade, Basil"],
   ["has:group", "Golden Pothos, Basil"],
   ["is:snoozed", "Fern"],

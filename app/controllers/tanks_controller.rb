@@ -30,7 +30,7 @@ class TanksController < ApplicationController
 
   # POST /tanks or /tanks.json
   def create
-    @tank = Tank.new(tank_params)
+    @tank = current_project.tanks.new(tank_params)
 
     respond_to do |format|
       if @tank.save
@@ -75,7 +75,7 @@ class TanksController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def tank_params
-      params.expect(tank: [ :name, :capacity, :capacity_units, :description, :location_id, :project_id,
+      params.expect(tank: [ :name, :capacity, :capacity_units, :description, :location_id,
                             :water_change_min_days, :water_change_max_days, :picture ])
     end
 

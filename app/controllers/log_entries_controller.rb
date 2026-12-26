@@ -1,7 +1,7 @@
 class LogEntriesController < ApplicationController
   before_action :authenticate
   before_action :ensure_project
-  before_action :set_plant, only: %i[ index new edit ]
+  before_action :set_plant, only: %i[ index new edit create ]
   before_action :set_log_entry, only: %i[ show edit update destroy ]
   before_action :authorize_viewer, only: [:index, :show]
   before_action :authorize_editor, except: [:index, :show]
@@ -23,7 +23,10 @@ class LogEntriesController < ApplicationController
   end
 
   def create
-    @log_entry = LogEntry.new(log_entry_params)
+    # Always attach to the plant in the URL (scoped to current_project) and to the
+    # signed-in user — never to a loggable/user chosen in the params.
+    @log_entry = @plant.log_entries.new(log_entry_params)
+    @log_entry.user = current_user
 
     respond_to do |format|
       if @log_entry.save
@@ -70,6 +73,9 @@ class LogEntriesController < ApplicationController
   end
 
   def log_entry_params
-    params.expect(log_entry: [ :loggable_type, :loggable_id, :user_id, :description, :timestamp])
+    # loggable_* and user_id are intentionally NOT permitted: the entry's plant comes from
+    # the (project-scoped) URL and its author from the session, so a crafted form can't
+    # attach an entry to another project's record or move an existing one.
+    params.expect(log_entry: [ :description, :timestamp ])
   end
 end

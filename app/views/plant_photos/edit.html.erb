@@ -1,0 +1,12 @@
+<div class="settings-card">
+  <div class="card-title-row">
+    <h2>📷 <%= t('plants.photos.edit') %></h2>
+    <div class="plantButton"><%= link_to @plant, plant_path(@plant) %></div>
+  </div>
+  <%= render "form", photo: @photo %>
+  <div class="card-footer-actions">
+    <%= link_to t('actions.cancel'), plant_path(@plant), class: 'link' %>
+    <%= button_to t('plants.photos.delete'), plant_photo_path(@plant, @photo), method: :delete, class: 'buttonLinkDanger',
+          form: { data: { turbo_confirm: t('plants.photos.confirm_delete') } } %>
+  </div>
+</div>

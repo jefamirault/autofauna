@@ -1,40 +1,34 @@
-<% content_for :title, "Recipes" %>
+<% content_for :title, t('shared.index.recipes') %>
 
-<%= link_to "➕ New Recipe", new_recipe_path, class: 'link' %>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-recipes">
+  <%= render "shared/index_toolbar",
+      title: t('shared.index.recipes'),
+      count: @recipes.size,
+      new_path: new_recipe_path,
+      new_label: t('shared.index.new_recipe') %>
 
-<div class="resource-cards">
-  <% @recipes.each do |recipe| %>
-    <div class="info-card">
-      <div class="info-card-grid">
-        <div class="info-card-section" style="background: color-mix(in srgb, <%= recipe.hex_color %> 12%, transparent); border-left: 3px solid color-mix(in srgb, <%= recipe.hex_color %> 80%, black);">
-          <div class="info-row">
-            <span class="label">Name</span>
-            <span class="value"><%= fertilizer_icon(recipe, size: :medium) %> <%= link_to recipe.name, recipe_path(recipe) %></span>
+  <div class="resource-cards is-grid" data-index-view-target="collection">
+    <% @recipes.each do |recipe| %>
+      <%= link_to recipe_path(recipe), class: "resource-card", style: "--card-accent: #{recipe.hex_color};" do %>
+        <div class="resource-card-body">
+          <div class="resource-card-name">
+            <%= fertilizer_icon(recipe, size: :small) %>
+            <span><%= recipe.name %></span>
           </div>
-          <% if recipe.recipe_sources.any? %>
-            <div class="info-row">
-              <span class="label">Sources</span>
-              <span class="value"><%= recipe.recipe_sources.map(&:name).join(", ") %></span>
-            </div>
-          <% end %>
-          <% if recipe.recipe_batches.active.any? %>
-            <div class="info-row">
-              <span class="label">Active Batches</span>
-              <span class="value"><%= recipe.recipe_batches.active.count %></span>
-            </div>
-          <% end %>
-          <% if recipe.description.present? %>
-            <div class="info-row">
-              <span class="label">Description</span>
-              <span class="value"><%= recipe.description %></span>
-            </div>
-          <% end %>
+          <div class="resource-card-meta">
+            <% if recipe.recipe_sources.any? %>
+              <span><%= recipe.recipe_sources.map(&:name).join(", ") %></span>
+            <% end %>
+            <% active_count = recipe.recipe_batches.active.count %>
+            <% if active_count > 0 %>
+              <span class="resource-meta-pill"><%= pluralize(active_count, 'active batch') %></span>
+            <% end %>
+            <% if recipe.description.present? %>
+              <span class="resource-card-desc"><%= truncate(recipe.description, length: 90) %></span>
+            <% end %>
+          </div>
         </div>
-      </div>
-    </div>
-  <% end %>
+      <% end %>
+    <% end %>
+  </div>
 </div>
-
-<% if @recipes.any? %>
-  <%= link_to "➕ New Recipe", new_recipe_path, class: 'link' %>
-<% end %>

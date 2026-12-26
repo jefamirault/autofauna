@@ -1,0 +1,3 @@
+<%# Label reflects whether a share link is live; clicking only shows/hides the share cards. %>
+<% sharing_active = plant.shared? || plant.view_shared? %>
+<a href="#" id="sharing-toggle-<%= plant.id %>" class="link sharing-toggle<%= ' sharing-active' if sharing_active %>" data-action="click->sharing-toggle#toggle"><%= sharing_active ? "🔓 Sharing On" : "🔗 Share" %></a>

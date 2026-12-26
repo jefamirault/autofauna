@@ -115,7 +115,7 @@ module ApplicationHelper
     action = params[:action]
 
     case controller
-    when 'plants', 'log_entries'
+    when 'plants', 'log_entries', 'plant_photos'
       section_title = t('layouts.application.plants')
       title = action.in?(%w[show edit]) && @plant ? @plant.to_s : section_title
       graphic = action.in?(%w[show edit]) ? @plant&.display_graphic : nil

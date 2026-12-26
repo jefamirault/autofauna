@@ -9,6 +9,9 @@ export default class extends Controller {
     bulkWaterUrl: String,
     bulkArchiveUrl: String,
     bulkSetLocationUrl: String,
+    bulkMarkUpToDateUrl: String,
+    bulkStartTrackingUrl: String,
+    bulkStopTrackingUrl: String,
     createGroupUrl: String,
     addToGroupUrlTemplate: String,
     confirmArchive: { type: String, default: "Archive the selected plants?" }
@@ -158,6 +161,21 @@ export default class extends Controller {
     if (!this._guard()) return
     if (!window.confirm(this.confirmArchiveValue)) return
     this._submit(this.bulkArchiveUrlValue, {})
+  }
+
+  markUpToDate() {
+    if (!this._guard()) return
+    this._submit(this.bulkMarkUpToDateUrlValue, {})
+  }
+
+  startTracking() {
+    if (!this._guard()) return
+    this._submit(this.bulkStartTrackingUrlValue, {})
+  }
+
+  stopTracking() {
+    if (!this._guard()) return
+    this._submit(this.bulkStopTrackingUrlValue, {})
   }
 
   createGroup() {

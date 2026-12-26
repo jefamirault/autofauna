@@ -189,6 +189,23 @@ check "--deep with a user email succeeds" test $rc -eq 0
 check "... copies that user's upload" test -f "$STORE/aa/bb/aabbcc1"
 check "... and its tracked variant" test -f "$STORE/gg/hh/gghhii3"
 check "... but not another user's" test ! -e "$STORE/dd/ee/ddeeff2"
+
+# Everything above ran without a plant_photos table, like a snapshot from before photo history.
+mkdir -p "$APP/shared/storage/ii/jj" "$APP/shared/storage/kk/ll"
+echo old-photo > "$APP/shared/storage/ii/jj/iijjkk4"
+echo cactus-photo > "$APP/shared/storage/kk/ll/kkllmm5"
+sql "$PROD" "
+  create table plant_photos (id serial primary key, plant_id int);
+  insert into plant_photos (plant_id) values (1), (2);
+  insert into active_storage_blobs (key) values ('iijjkk4'), ('kkllmm5');
+  insert into active_storage_attachments (record_type, record_id, blob_id) values
+    ('PlantPhoto', 1, 4), ('PlantPhoto', 2, 5);"
+rm -rf "$STORE"
+run && AUTOFAUNA_SYNC_USER_EMAIL=a@example.com run --restore dev --deep; rc=$?
+check "--deep with a user email succeeds once plant_photos exists" test $rc -eq 0
+check "... copies that user's photo history" test -f "$STORE/ii/jj/iijjkk4"
+check "... still copies the plant's main image" test -f "$STORE/aa/bb/aabbcc1"
+check "... but not another user's photos" test ! -e "$STORE/kk/ll/kkllmm5"
 AUTOFAUNA_SYNC_USER_EMAIL=nobody@example.com run --restore dev --deep; rc=$?
 check "--deep with an unknown email fails loudly" test $rc -ne 0
 
