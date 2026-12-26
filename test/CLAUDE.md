@@ -6,7 +6,7 @@ bin/rails test test/models                         # models only
 bin/rails test:system                              # system tests (browser)
 ```
 
-> Never run `bin/rails` yourself — instruct the user to run it and report back.
+> Always run the tests yourself. Other `bin/rails` commands are the user's to run (see root `CLAUDE.md`).
 
 ## Environment prerequisites
 

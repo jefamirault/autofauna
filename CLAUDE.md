@@ -32,8 +32,9 @@ cd /home/jef/autofauna && bin/rails <cmd>   # server | console | test | db:migra
 cap production deploy
 ```
 
-**Never run `bin/rails` yourself — instruct the user to run it and report back** (migrations,
-tests, console, routes, server). The global `rails` binary is not this project's.
+**Always run the tests yourself** (`bin/rails test`, `bin/rails test:system`), and start a dev server
+yourself when a change needs checking. **Never run any other `bin/rails` command** (migrations,
+console, routes): give the user the exact command and wait. The global `rails` binary is not this project's.
 
 ## Domain Model
 
