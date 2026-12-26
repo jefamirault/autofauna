@@ -102,6 +102,14 @@ class ApplicationController < ActionController::Base
 
   def load_tracking_bar_state(plants = nil)
     return unless current_project
+    if @search.nil? && request.referer.present?
+      begin
+        referer_query = Rack::Utils.parse_nested_query(URI.parse(request.referer).query.to_s)
+        @search = referer_query["search"].presence
+      rescue URI::InvalidURIError
+        @search = nil
+      end
+    end
     plants ||= current_project.plants.where(archived: false).includes(:project)
     @session_watering_counts = preload_session_watering_counts(plants)
     @overdue_plants = plants.select do |p|

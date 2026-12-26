@@ -2314,6 +2314,7 @@ html.plant-view-gallery
   .plant-cards
     display: grid
     grid-template-columns: repeat(auto-fill, minmax(165px, 1fr))
+    grid-auto-flow: dense
     gap: 0.65rem
     align-items: start
 
@@ -2450,6 +2451,9 @@ html.plant-view-gallery
 
   // Expanded state: spans 2 columns with a side-by-side layout on wider grids
   // so it stays compact vertically and leaves minimal empty gap in its row.
+  // Explicitly pin grid-column/grid-row to override the legacy >=1200px 3-column
+  // card rules (which otherwise put graphic in col 2, body in col 3, and push the
+  // abs-positioned water wrap into a hidden row 2 / col 3 containing block).
   .plant-card.is-expanded
     grid-column: span 2
     border-color: color-mix(in srgb, var(--hue) 50%, transparent)
@@ -2457,13 +2461,24 @@ html.plant-view-gallery
     @media (min-width: 601px)
       display: grid
       grid-template-columns: 9.5rem minmax(0, 1fr)
+      grid-template-rows: auto
       align-items: stretch
       .plant-card-graphic-col
+        grid-column: 1
+        grid-row: 1
         aspect-ratio: auto
         height: 100%
         min-height: 10rem
       .plant-card-body
+        grid-column: 2
+        grid-row: 1
         padding: 0.65rem 0.75rem
+      .plant-card-water-wrap
+        grid-column: auto
+        grid-row: auto
+        position: absolute
+        top: 0.4rem
+        right: 0.4rem
       .plant-card-header
         padding-right: 2.6rem
     .plant-card-name
@@ -2477,6 +2492,8 @@ html.plant-view-gallery
 
   // Selection mode checkbox floats cleanly at top-left over the tile
   .selection-mode .plant-card-select
+    grid-column: auto
+    grid-row: auto
     position: absolute
     top: 0.4rem
     left: 0.4rem
@@ -2697,11 +2714,21 @@ html.plant-view-list
       display: flex
 
   @media (max-width: 720px)
+    .plant-card-header
+      gap: 0.4rem
+    .plant-card-name
+      flex: 1 1 0
+      min-width: 0
+    .plant-card-list-summary
+      flex: 0 0 auto
     .plant-card-list-location,
     .plant-card-water-helper,
     .plant-card-edit-watering
       display: none
     .plant-card-list-status
+      flex-shrink: 0
+      overflow: visible
+      text-overflow: clip
       .long-text
         display: none
       .short-text

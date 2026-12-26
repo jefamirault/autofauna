@@ -28,10 +28,12 @@ class PlantTrackingControllerTest < ActionDispatch::IntegrationTest
     @plant.update!(min_watering_freq: 7, max_watering_freq: 7)
     Watering.create!(plant: @plant, watered_at: 60.days.ago)
 
-    post mark_up_to_date_plant_path(@plant), as: :turbo_stream
+    post mark_up_to_date_plant_path(@plant), as: :turbo_stream,
+         headers: { "HTTP_REFERER" => plants_url(search: "loc:bedroom") }
     assert_response :success
     assert_equal Date.current, @plant.reload.caught_up_on
     assert_includes response.body, 'target="plants-tracking-bar"'
+    assert_includes response.body, "search=loc%3Abedroom"
 
     post start_tracking_plant_path(@plant), as: :turbo_stream
     assert_response :success
