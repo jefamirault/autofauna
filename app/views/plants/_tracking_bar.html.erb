@@ -1,0 +1,102 @@
+<%# Actionable tracking banners & settings drawer on the Plants index.
+    Stays completely quiet when nothing needs attention; surfaces catch-up when
+    overdue plants exist and calibration suggestions when rotation slots are open. %>
+<% if can_edit? %>
+  <div id="plants-tracking-bar" class="tracking-region">
+    <% if @overdue_count > 0 %>
+      <div class="tracking-banner tracking-banner--catchup" role="region" aria-label="<%= t('plants.tracking.catchup_region') %>">
+        <div class="tracking-banner-body">
+          <span class="tracking-banner-icon" aria-hidden="true">⏰</span>
+          <div class="tracking-banner-copy">
+            <strong><%= t('plants.tracking.overdue_summary', count: @overdue_count) %></strong>
+            <% if @max_late_days >= 7 %>
+              <span class="tracking-banner-sub"><%= t('plants.tracking.overdue_max_days', days: @max_late_days) %></span>
+            <% end %>
+          </div>
+        </div>
+        <div class="tracking-banner-actions">
+          <%= button_to t('plants.tracking.mark_all_up_to_date'),
+                mark_all_up_to_date_plants_path(search: @search.presence),
+                method: :post,
+                class: "tracking-btn tracking-btn--primary",
+                form: { data: { turbo_frame: "_top" } } %>
+          <% if current_project.track_all? %>
+            <%= button_to t('plants.tracking.switch_to_auto'),
+                  update_tracking_settings_plants_path(search: @search.presence),
+                  method: :patch,
+                  params: { project: { tracking_mode: "baseline_rotation" } },
+                  class: "tracking-btn tracking-btn--secondary",
+                  form: { data: { turbo_frame: "_top" } } %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <% if current_project.baseline_rotation? && @suggested_tracking_plants.any? %>
+      <details class="tracking-banner tracking-banner--prompt" open>
+        <summary class="tracking-prompt-summary">
+          <span class="tracking-banner-icon" aria-hidden="true">🎯</span>
+          <span class="tracking-prompt-title">
+            <%= t('plants.tracking.prompt_title',
+                  count: @suggested_tracking_plants.size,
+                  active: @active_tracking_plants.size,
+                  batch: current_project.tracking_batch_size) %>
+          </span>
+          <span class="tracking-prompt-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="tracking-prompt-body">
+          <p class="tracking-prompt-hint">
+            <%= t('plants.tracking.prompt_hint', required: current_project.baseline_waterings_required) %>
+          </p>
+          <%= form_with url: bulk_start_tracking_plants_path(search: @search.presence),
+                        method: :post,
+                        data: { turbo_frame: "_top" },
+                        class: "tracking-prompt-form" do %>
+            <div class="tracking-suggestions">
+              <% @suggested_tracking_plants.each do |plant| %>
+                <label class="tracking-suggestion-chip">
+                  <input type="checkbox" name="plant_ids[]" value="<%= plant.id %>" checked>
+                  <span class="tracking-suggestion-thumb">
+                    <%= image_tag plant.display_graphic || "plant_graphics/placeholder.png", alt: "" %>
+                  </span>
+                  <span class="tracking-suggestion-info">
+                    <span class="tracking-suggestion-name">#<%= plant.uid %> <%= plant.name %></span>
+                    <span class="tracking-suggestion-reason">
+                      <% if !plant.has_watering_frequency? %>
+                        <%= t('plants.tracking.reason_no_schedule') %>
+                      <% elsif plant.baseline_established_at.nil? %>
+                        <%= t('plants.tracking.reason_uncalibrated') %>
+                      <% else %>
+                        <%= t('plants.tracking.reason_stale') %>
+                      <% end %>
+                      <% if plant.location.present? %> · <%= plant.location.name %><% end %>
+                    </span>
+                  </span>
+                </label>
+              <% end %>
+            </div>
+            <div class="tracking-prompt-actions">
+              <button type="submit" class="tracking-btn tracking-btn--primary">
+                <%= t('plants.tracking.start_tracking_batch') %>
+              </button>
+            </div>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+
+    <details class="tracking-settings-drawer" id="tracking-settings-drawer">
+      <summary class="tracking-settings-summary">
+        <span class="tracking-mode-pill">
+          🎯 <%= t("plants.tracking.mode_badge.#{current_project.tracking_mode}",
+                   active: @active_tracking_plants.size,
+                   batch: current_project.tracking_batch_size) %>
+        </span>
+        <span class="tracking-settings-toggle-text"><%= t('plants.tracking.configure') %> ▾</span>
+      </summary>
+      <div class="tracking-settings-panel">
+        <%= render "plants/tracking_settings_form", return_to: "plants", search_query: @search %>
+      </div>
+    </details>
+  </div>
+<% end %>

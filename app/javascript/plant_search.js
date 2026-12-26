@@ -8,7 +8,7 @@
 // their [start, end) offsets in the query so clauses can be edited in place.
 //
 // A plant record (built from a card's data-* attributes by location_filter_controller):
-//   { id, name, uid, location, recipes: [], groups: [], pot, status, snoozed }
+//   { id, name, uid, location, recipes: [], groups: [], pot, status, snoozed, trackingState, needsBaseline }
 // status is the card urgency: "needs_water" | "scheduled" | "normal" (watered today).
 
 export const DISPLAY_MODES = ["watering", "location", "recipe"]
@@ -29,6 +29,10 @@ const FLAGS = {
   scheduled: p => p.status === "scheduled",
   watered: p => p.status === "normal",
   snoozed: p => p.snoozed,
+  tracking: p => p.trackingState === "tracking",
+  baselined: p => p.trackingState === "baselined",
+  untracked: p => p.trackingState !== "tracking",
+  needs_baseline: p => !!p.needsBaseline,
   location: p => !!p.location,
   recipe: p => p.recipes.length > 0,
   group: p => p.groups.length > 0,

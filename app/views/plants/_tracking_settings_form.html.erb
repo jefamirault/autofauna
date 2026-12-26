@@ -1,0 +1,44 @@
+<%# Shared tracking preferences form (used on Plants index drawer and Account Settings). %>
+<% return_to ||= "plants" %>
+<% search_query ||= nil %>
+<%= form_with model: current_project,
+              url: update_tracking_settings_plants_path(return_to: return_to, search: search_query.presence),
+              method: :patch,
+              data: { turbo_frame: "_top" },
+              class: "tracking-settings-form" do |f| %>
+  <div class="tracking-mode-options" role="radiogroup" aria-label="<%= t('plants.tracking.mode_label') %>">
+    <% %w[baseline_rotation track_all manual_select instructions_only].each do |mode| %>
+      <label class="tracking-mode-option <%= 'is-selected' if current_project.tracking_mode == mode %>">
+        <%= f.radio_button :tracking_mode, mode %>
+        <span class="tracking-mode-copy">
+          <span class="tracking-mode-title">
+            <%= t("plants.tracking.modes.#{mode}.title") %>
+            <% if mode == "baseline_rotation" %>
+              <span class="tracking-recommended-tag"><%= t('plants.tracking.recommended') %></span>
+            <% end %>
+          </span>
+          <span class="tracking-mode-desc"><%= t("plants.tracking.modes.#{mode}.desc") %></span>
+        </span>
+      </label>
+    <% end %>
+  </div>
+
+  <div class="tracking-calibration-params">
+    <div class="tracking-param-field">
+      <%= f.label :tracking_batch_size, t('plants.tracking.batch_size_label') %>
+      <%= f.number_field :tracking_batch_size, min: 1, max: 25, class: "inline-input" %>
+    </div>
+    <div class="tracking-param-field">
+      <%= f.label :baseline_waterings_required, t('plants.tracking.waterings_required_label') %>
+      <%= f.number_field :baseline_waterings_required, min: 2, max: 10, class: "inline-input" %>
+    </div>
+    <div class="tracking-param-field">
+      <%= f.label :baseline_refresh_days, t('plants.tracking.refresh_days_label') %>
+      <%= f.number_field :baseline_refresh_days, min: 14, max: 365, class: "inline-input" %>
+    </div>
+  </div>
+
+  <div class="tracking-settings-actions">
+    <%= f.submit t('plants.tracking.save_settings'), class: "tracking-save-btn" %>
+  </div>
+<% end %>

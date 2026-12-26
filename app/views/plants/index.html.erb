@@ -308,6 +308,9 @@
      data-plant-select-bulk-water-url-value="<%= bulk_water_plants_path %>"
      data-plant-select-bulk-archive-url-value="<%= bulk_archive_plants_path %>"
      data-plant-select-bulk-set-location-url-value="<%= bulk_set_location_plants_path %>"
+     data-plant-select-bulk-mark-up-to-date-url-value="<%= bulk_mark_up_to_date_plants_path %>"
+     data-plant-select-bulk-start-tracking-url-value="<%= bulk_start_tracking_plants_path %>"
+     data-plant-select-bulk-stop-tracking-url-value="<%= bulk_stop_tracking_plants_path %>"
      data-plant-select-create-group-url-value="<%= create_from_selection_plant_groups_path %>"
      data-plant-select-add-to-group-url-template-value="<%= add_plants_plant_group_path('__ID__') %>"
      data-plant-select-confirm-archive-value="<%= t('plants.bulk.confirm_archive') %>"
@@ -318,6 +321,8 @@
      data-location-filter-current-page-value="1"
      data-location-filter-showing-template-value="<%= t('.showing_info', shown: '__SHOWN__', total: '__TOTAL__') %>"
      data-location-filter-clear-search-label-value="<%= t('.show_all') %>">
+
+<%= render "plants/tracking_bar" %>
 
 <div class="plants-toolbar">
   <div class="plants-count-headers" data-location-filter-target="resultsCount">
@@ -334,45 +339,67 @@
       </button>
     </div>
   <% end %>
-  <%# Mobile-only layout toggles (CSS hides them >600px): column count + photo size %>
+  <%# Unified view & density controls (all viewports): Gallery (default) / Detailed Cards / List + Density %>
   <div class="card-layout-toggles" data-controller="card-layout">
-    <div class="layout-seg" role="group" aria-label="<%= t('.layout_columns_label') %>">
+    <div class="layout-seg" role="group" aria-label="<%= t('.view_mode_label') %>">
       <button type="button" class="layout-seg-btn"
-              data-card-layout-target="oneColBtn"
-              data-action="click->card-layout#useOneCol"
+              data-card-layout-target="galleryBtn"
+              data-action="click->card-layout#useGallery"
               aria-pressed="true"
-              title="<%= t('.layout_one_col') %>" aria-label="<%= t('.layout_one_col') %>">
+              title="<%= t('.view_gallery') %>" aria-label="<%= t('.view_gallery') %>">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <rect x="1.5" y="2" width="13" height="5" rx="1.2"/>
-          <rect x="1.5" y="9" width="13" height="5" rx="1.2"/>
+          <rect x="1.5" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+          <rect x="6.15" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+          <rect x="10.8" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+          <rect x="1.5" y="8.8" width="3.7" height="5.5" rx="0.9"/>
+          <rect x="6.15" y="8.8" width="3.7" height="5.5" rx="0.9"/>
+          <rect x="10.8" y="8.8" width="3.7" height="5.5" rx="0.9"/>
         </svg>
+        <span class="layout-seg-label"><%= t('.view_gallery_short') %></span>
       </button>
       <button type="button" class="layout-seg-btn"
-              data-card-layout-target="twoColBtn"
-              data-action="click->card-layout#useTwoCol"
+              data-card-layout-target="cardsBtn"
+              data-action="click->card-layout#useCards"
               aria-pressed="false"
-              title="<%= t('.layout_two_col') %>" aria-label="<%= t('.layout_two_col') %>">
+              title="<%= t('.view_cards') %>" aria-label="<%= t('.view_cards') %>">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <rect x="1.5" y="2" width="5.75" height="5" rx="1.2"/>
-          <rect x="8.75" y="2" width="5.75" height="5" rx="1.2"/>
-          <rect x="1.5" y="9" width="5.75" height="5" rx="1.2"/>
-          <rect x="8.75" y="9" width="5.75" height="5" rx="1.2"/>
+          <rect x="1.5" y="2" width="5.75" height="5" rx="1.1"/>
+          <rect x="8.75" y="2" width="5.75" height="5" rx="1.1"/>
+          <rect x="1.5" y="9" width="5.75" height="5" rx="1.1"/>
+          <rect x="8.75" y="9" width="5.75" height="5" rx="1.1"/>
         </svg>
+        <span class="layout-seg-label"><%= t('.view_cards_short') %></span>
+      </button>
+      <button type="button" class="layout-seg-btn"
+              data-card-layout-target="listBtn"
+              data-action="click->card-layout#useList"
+              aria-pressed="false"
+              title="<%= t('.view_list') %>" aria-label="<%= t('.view_list') %>">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="1.5" y="2.2" width="13" height="2.4" rx="0.9"/>
+          <rect x="1.5" y="6.8" width="13" height="2.4" rx="0.9"/>
+          <rect x="1.5" y="11.4" width="13" height="2.4" rx="0.9"/>
+        </svg>
+        <span class="layout-seg-label"><%= t('.view_list_short') %></span>
       </button>
     </div>
-    <button type="button" class="layout-seg-btn img-size-btn"
-            data-card-layout-target="imgBtn"
-            data-action="click->card-layout#toggleImage"
-            data-compact-title="<%= t('.layout_img_compact') %>"
-            data-full-title="<%= t('.layout_img_full') %>"
-            aria-pressed="false"
-            title="<%= t('.layout_img_compact') %>" aria-label="<%= t('.layout_img_toggle') %>">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        <rect x="1.7" y="2.7" width="12.6" height="10.6" rx="1.5"/>
-        <circle cx="5.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/>
-        <path d="M3 12l3.6-3.6 2.4 2.4 2.6-2.6 2.7 2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <button type="button" class="layout-seg-btn density-toggle-btn"
+            data-card-layout-target="densityBtn"
+            data-action="click->card-layout#toggleDensity"
+            data-compact-title="<%= t('.density_compact') %>"
+            data-comfortable-title="<%= t('.density_comfortable') %>"
+            aria-pressed="true"
+            title="<%= t('.density_comfortable') %>" aria-label="<%= t('.density_toggle') %>">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <rect x="2" y="2" width="5" height="5" rx="1"/>
+        <rect x="9" y="2" width="5" height="5" rx="1"/>
+        <rect x="2" y="9" width="5" height="5" rx="1"/>
+        <rect x="9" y="9" width="5" height="5" rx="1"/>
       </svg>
     </button>
+    <% if can_edit? %>
+      <%= link_to "＋ #{t('.new_plant')}", new_plant_path, class: "index-primary-btn", data: { turbo_frame: "_top" } %>
+    <% end %>
   </div>
 </div>
 
@@ -405,7 +432,7 @@
       </h3>
       <div class="plant-cards" data-collapsible-group-target="content">
         <% plants.each do |plant| %>
-          <%= render 'plant_row', plant: plant %>
+          <%= render 'plant_row', plant: plant, session_count: @session_watering_counts[plant.id] || 0 %>
         <% end %>
       </div>
     </div>
@@ -439,7 +466,7 @@
       </h3>
       <div class="plant-cards" data-collapsible-group-target="content">
         <% plants.each do |plant| %>
-          <%= render 'plant_row', plant: plant %>
+          <%= render 'plant_row', plant: plant, session_count: @session_watering_counts[plant.id] || 0 %>
         <% end %>
       </div>
     </div>
@@ -450,7 +477,7 @@
 <div data-location-filter-target="wateringGroupsContainer" style="display: <%= @display_mode == 'watering' ? '' : 'none' %>;">
   <div class="plant-cards" data-location-filter-target="wateringGroup">
     <% @plants.each do |plant| %>
-      <%= render 'plant_row', plant: plant %>
+      <%= render 'plant_row', plant: plant, session_count: @session_watering_counts[plant.id] || 0 %>
     <% end %>
   </div>
 </div>
@@ -478,6 +505,9 @@
     <div class="plant-select-bar-row plant-select-bar-actions">
       <button type="button" class="display-toggle-btn plant-select-water" data-action="click->plant-select#water">💧 <%= t('plants.bulk.water') %></button>
       <button type="button" class="display-toggle-btn plant-select-options-btn" data-action="click->plant-select#toggleWaterOptions"><%= t('plants.bulk.options') %> ▾</button>
+      <button type="button" class="display-toggle-btn" data-action="click->plant-select#markUpToDate">✓ <%= t('plants.tracking.up_to_date_short') %></button>
+      <button type="button" class="display-toggle-btn" data-action="click->plant-select#startTracking">🎯 <%= t('plants.tracking.track_short') %></button>
+      <button type="button" class="display-toggle-btn" data-action="click->plant-select#stopTracking">⏹ <%= t('plants.tracking.stop_short') %></button>
       <button type="button" class="display-toggle-btn" data-action="click->plant-select#createGroup">👪 <%= t('plants.bulk.new_group') %></button>
       <% if @all_groups.any? %>
         <select class="plant-select-dropdown" data-action="change->plant-select#addToGroup">

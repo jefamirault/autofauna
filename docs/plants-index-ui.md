@@ -102,15 +102,44 @@ is hidden; keep that rule if the gauge ever moves.
   full-width photo hero / details box / water button — via `.plant-card-body { display: contents }`
   (lifts the title out of the middle column) + flex `order`. The photo goes `height:auto`
   full-width (`max-height:70vh`); title/details/button font sizes scale up to match.
-- **Mobile layout toggles** (`.card-layout-toggles`, right-aligned in `.plants-toolbar`, shown
-  only ≤600px; `card_layout_controller`): a 1-col/2-col segmented control plus a photo-size
-  button. State = classes on `<html>` (`plant-cols-2`, `plant-img-compact`) so it survives
-  turbo-frame reloads; prefs persist in localStorage (`plant-mobile-columns`,
-  `plant-mobile-image`). Default = 1-col + full-width hero. `plant-cols-2` renders a 2-up gallery
-  (portrait `aspect-ratio: 3/4` photo box, compact type, details `flex: 1` pins the water row to
-  the bottom of equal-height grid rows) and hides the photo-size button; `plant-img-compact`
-  (1-col only) caps the hero at 10rem. All rules are scoped inside the ≤600px media block, so the
-  `<html>` classes are inert on desktop.
+- **Mobile layout toggles** — superseded by the **unified view & density switcher**
+  (`.card-layout-toggles`, visible on all viewports; `card_layout_controller`):
+  - **Gallery (default, `html.plant-view-gallery`):** dense photo-first tile grid showing image +
+    `#uid` + title + subtle corner status/tracking badge + 1-tap water droplet. Clicking a tile
+    expands full details inline (`plant_card_controller`, `.is-expanded`) without stretching row
+    siblings (`align-items: start`).
+  - **Cards (`html.plant-view-cards`):** full-detail split cards visible at a glance.
+  - **List (`html.plant-view-list`):** compact single-line rows (thumbnail, `#uid` + name,
+    watering status/instruction, location, 1-tap water button) with click-to-expand drawer.
+  - **Density (`html.plant-density-compact` / `plant-density-comfortable`):** controls grid tile
+    density in Gallery and Cards modes.
+  - Preferences persist in `localStorage` (`plant-index-view`, `plant-index-density`) and are
+    stamped on `<html>` in `<head>` to prevent FOUC and survive Turbo Frame reloads.
+
+## Auto-tracking, catch-up & baseline calibration
+
+Projects choose a `tracking_mode` (`track_all`, `baseline_rotation`, `manual_select`,
+`instructions_only`) along with `tracking_batch_size` (default 5), `baseline_waterings_required`
+(default 3), and `baseline_refresh_days` (default 90). Plants track `tracking_state`
+(`untracked`, `tracking`, `baselined`), `tracking_started_at`, `baseline_established_at`, and
+`caught_up_on`.
+
+- **Catch-up (`caught_up_on`):** `Plant#mark_up_to_date!` and `Project#mark_all_plants_up_to_date!`
+  clear overdue status without inventing fake `Watering` rows. `effective_last_watering_date`
+  uses `[date_last_watering, caught_up_on].compact.max`; any subsequent real watering supersedes
+  and clears `caught_up_on`.
+- **Baseline calibration:** when a plant is `tracking?`, distinct watering dates with
+  `watered_at >= tracking_started_at.beginning_of_minute` count toward `baseline_waterings_required`.
+  On completion (`Plant#evaluate_tracking_progress!`, called from `Watering#update_last_watering`),
+  `min_watering_freq`/`max_watering_freq` are set from the session intervals (ignoring older gaps)
+  and the plant transitions to `:baselined`.
+- **Simple care instructions:** non-actively-tracked plants (`!Plant#actively_tracked?`) display
+  bilingual `Plant#watering_instruction_text` ("Water 1x/week", "Water every 10 days", "Water
+  every 2-3 weeks") instead of overdue countdowns and are excluded from `User#plants_needing_water`.
+- **Search flags:** `is:tracking`, `is:baselined`, `is:untracked`, `is:needs_baseline`.
+- **Standardized index pages:** Archive, Locations, Plant Groups, Tanks, Recipes, Recipe Sources,
+  Recipe Batches, Sensors, Sensor Types, and Zones share `shared/_index_toolbar.html.erb`,
+  `index_view_controller.js` (Grid/List toggle), and `.resource-cards.is-grid` / `.is-list`.
 
 ### Quick water
 Water button is a `button_to` (POST) creating a watering inline via Turbo Stream. Card updates

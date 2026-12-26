@@ -92,6 +92,11 @@ Rails.application.routes.draw do
       post :bulk_water
       post :bulk_archive
       post :bulk_set_location
+      post :mark_all_up_to_date
+      post :bulk_mark_up_to_date
+      post :bulk_start_tracking
+      post :bulk_stop_tracking
+      patch :update_tracking_settings
     end
     member do
       post 'share', to: 'plants#create_share', as: 'create_share'
@@ -103,6 +108,9 @@ Rails.application.routes.draw do
       post 'regenerate_view_share', to: 'plants#regenerate_view_share', as: 'regenerate_view_share'
       post 'snooze', to: 'plants#snooze', as: 'snooze'
       delete 'snooze', to: 'plants#unsnooze', as: 'unsnooze'
+      post 'mark_up_to_date', to: 'plants#mark_up_to_date', as: 'mark_up_to_date'
+      post 'start_tracking', to: 'plants#start_tracking', as: 'start_tracking'
+      post 'stop_tracking', to: 'plants#stop_tracking', as: 'stop_tracking'
     end
   end
 

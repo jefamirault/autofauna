@@ -1,23 +1,78 @@
 <% content_for :title, 'Plants Archive' %>
-<h1 style="display:inline-block">
-  <%= link_to t('.plants'), plants_path, class: 'breadcrumb' %> <%= icon 'chevron-right', variant: 'mini', class: 'breadcrumb' %> <%= t '.archive' %>
-</h1>
+<div class="plants-archive-page">
+  <div class="index-toolbar">
+    <div class="index-toolbar-heading">
+      <h1 class="index-toolbar-title">
+        <%= link_to t('.plants'), plants_path, class: 'breadcrumb' %>
+        <%= icon 'chevron-right', variant: 'mini', class: 'breadcrumb' %>
+        <%= t '.archive' %>
+        <span class="index-toolbar-count">(<%= @plants.size %>)</span>
+      </h1>
+    </div>
+    <div class="index-toolbar-actions">
+      <div class="card-layout-toggles" data-controller="card-layout">
+        <div class="layout-seg" role="group" aria-label="<%= t('plants.index.view_mode_label') %>">
+          <button type="button" class="layout-seg-btn"
+                  data-card-layout-target="galleryBtn"
+                  data-action="click->card-layout#useGallery"
+                  aria-pressed="true"
+                  title="<%= t('plants.index.view_gallery') %>" aria-label="<%= t('plants.index.view_gallery') %>">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+              <rect x="6.15" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+              <rect x="10.8" y="1.5" width="3.7" height="5.5" rx="0.9"/>
+              <rect x="1.5" y="8.8" width="3.7" height="5.5" rx="0.9"/>
+              <rect x="6.15" y="8.8" width="3.7" height="5.5" rx="0.9"/>
+              <rect x="10.8" y="8.8" width="3.7" height="5.5" rx="0.9"/>
+            </svg>
+            <span class="layout-seg-label"><%= t('plants.index.view_gallery_short') %></span>
+          </button>
+          <button type="button" class="layout-seg-btn"
+                  data-card-layout-target="cardsBtn"
+                  data-action="click->card-layout#useCards"
+                  aria-pressed="false"
+                  title="<%= t('plants.index.view_cards') %>" aria-label="<%= t('plants.index.view_cards') %>">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="1.5" y="2" width="5.75" height="5" rx="1.1"/>
+              <rect x="8.75" y="2" width="5.75" height="5" rx="1.1"/>
+              <rect x="1.5" y="9" width="5.75" height="5" rx="1.1"/>
+              <rect x="8.75" y="9" width="5.75" height="5" rx="1.1"/>
+            </svg>
+            <span class="layout-seg-label"><%= t('plants.index.view_cards_short') %></span>
+          </button>
+          <button type="button" class="layout-seg-btn"
+                  data-card-layout-target="listBtn"
+                  data-action="click->card-layout#useList"
+                  aria-pressed="false"
+                  title="<%= t('plants.index.view_list') %>" aria-label="<%= t('plants.index.view_list') %>">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="1.5" y="2.2" width="13" height="2.4" rx="0.9"/>
+              <rect x="1.5" y="6.8" width="13" height="2.4" rx="0.9"/>
+              <rect x="1.5" y="11.4" width="13" height="2.4" rx="0.9"/>
+            </svg>
+            <span class="layout-seg-label"><%= t('plants.index.view_list_short') %></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-<div class="formContainer">
-  <%= search_form_for @q, url: plants_archive_path do |f| %>
-    <%= f.search_field :name_or_location_name_cont, placeholder: t('plants.archive.search_plants_archive'), autofocus: true %>
-    <%= f.submit "&#128269;".html_safe %>
-  <% end %>
-</div>
-<br>
-<div style="padding: 0;"><%= "#{@plants.size} Archived Plants" %>
-  <%= params['q']['name_or_location_name_cont'] && params['q']['name_or_location_name_cont'] != '' ? " matching \"#{params['q']['name_or_location_name_cont']}\"" : ''%>
-  <% if params['q']['name_or_location_name_cont'] && params['q']['name_or_location_name_cont'] != '' %>
-    - <%= link_to t('clear_search'), plants_archive_path %>
-  <% end %>
-</div>
-<div class="plant-cards">
-  <% @plants.each do |plant| %>
-    <%= render 'plant_row', plant: plant, archive: true %>
-  <% end %>
+  <div class="archive-search-row">
+    <%= search_form_for @q, url: plants_archive_path, class: "archive-search-form" do |f| %>
+      <%= f.search_field :name_or_location_name_cont, placeholder: t('plants.archive.search_plants_archive'), autofocus: true %>
+      <%= f.submit "&#128269;".html_safe %>
+    <% end %>
+    <% query_text = params.dig('q', 'name_or_location_name_cont') %>
+    <% if query_text.present? %>
+      <span class="archive-search-status">
+        <%= t('plants.archive.matching', query: query_text) %> — <%= link_to t('clear_search'), plants_archive_path %>
+      </span>
+    <% end %>
+  </div>
+
+  <div class="plant-cards">
+    <% @plants.each do |plant| %>
+      <%= render 'plant_row', plant: plant, archive: true %>
+    <% end %>
+  </div>
 </div>

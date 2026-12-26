@@ -17,6 +17,8 @@ class Plant < ApplicationRecord
   has_many :plant_group_memberships, dependent: :destroy
   has_many :plant_groups, through: :plant_group_memberships
 
+  enum :tracking_state, { untracked: 0, tracking: 1, baselined: 2 }
+
   before_validation :strip_whitespace
   before_validation :set_default_max_watering_freq, on: :create
   before_validation :clear_layout_on_location_change
@@ -87,9 +89,10 @@ class Plant < ApplicationRecord
     return [] unless min_watering_freq.to_i.positive?
     min = min_watering_freq
     max = [max_watering_freq || min, min].max
+    ref = effective_last_watering_date
 
-    from = date_last_watering ? date_last_watering + min : today
-    to   = date_last_watering ? date_last_watering + max : today
+    from = ref ? ref + min : today
+    to   = ref ? ref + max : today
     from = today if from < today
     to   = today if to < today
 
@@ -123,7 +126,10 @@ class Plant < ApplicationRecord
       )
     end
     attrs.merge!(overrides.compact_blank) # explicit values win; blanks keep carry-forward
-    waterings.create!(attrs)
+    watering = waterings.create!(attrs)
+    reload
+    watering.plant.reload
+    watering
   end
 
   def first_watering
@@ -174,6 +180,186 @@ class Plant < ApplicationRecord
     end
   end
 
+  def has_watering_frequency?
+    min_watering_freq.to_i.positive? || max_watering_freq.to_i.positive?
+  end
+
+  # Simple human-readable care instruction for baselined / reference plants:
+  # e.g. "Water 1x/week", "Water every 10 days", "Water every 2-3 weeks".
+  # For multi-week baselines (>= 12 days), near-week boundaries (within +/- 2 days)
+  # round to weeks in the display text only; stored min/max days remain exact.
+  def watering_instruction_text
+    return nil unless has_watering_frequency?
+
+    min = (min_watering_freq || max_watering_freq).to_i
+    max = [(max_watering_freq || min).to_i, min].max
+
+    if min == max
+      if min == 1
+        I18n.t("plants.instructions.daily")
+      elsif min == 7
+        I18n.t("plants.instructions.weekly")
+      elsif (min % 7).zero?
+        weeks = min / 7
+        I18n.t("plants.instructions.every_n_weeks", count: weeks, weeks: weeks)
+      else
+        I18n.t("plants.instructions.every_n_days", count: min, days: min)
+      end
+    elsif (min % 7).zero? && (max % 7).zero?
+      I18n.t("plants.instructions.every_week_range", min: min / 7, max: max / 7)
+    elsif min >= 12
+      min_w = (min / 7.0).round
+      max_w = (max / 7.0).round
+      if (min - min_w * 7).abs <= 2 && (max - max_w * 7).abs <= 2
+        if min_w == max_w
+          I18n.t("plants.instructions.every_n_weeks", count: min_w, weeks: min_w)
+        else
+          I18n.t("plants.instructions.every_week_range", min: min_w, max: max_w)
+        end
+      else
+        I18n.t("plants.instructions.every_day_range", min: min, max: max)
+      end
+    else
+      I18n.t("plants.instructions.every_day_range", min: min, max: max)
+    end
+  end
+
+  # Whether this plant is currently being actively tracked for every watering.
+  def actively_tracked?
+    case project&.tracking_mode
+    when "track_all", nil
+      true
+    when "instructions_only"
+      false
+    when "baseline_rotation", "manual_select"
+      tracking?
+    end
+  end
+
+  def baseline_refresh_days
+    project&.baseline_refresh_days || 90
+  end
+
+  def baseline_waterings_required
+    project&.baseline_waterings_required || 3
+  end
+
+  def baseline_stale?(as_of: Time.current)
+    baseline_established_at.present? && baseline_established_at < baseline_refresh_days.days.ago(as_of)
+  end
+
+  def needs_baseline?(as_of: Time.current)
+    !has_watering_frequency? || baseline_established_at.nil? || baseline_stale?(as_of: as_of)
+  end
+
+  def effective_last_watering_date
+    [date_last_watering, caught_up_on].compact.max
+  end
+
+  def late_days(today: Time.zone.today)
+    ref = effective_last_watering_date
+    return 0 unless ref && max_watering_freq.to_i.positive?
+    days = (today - (ref + max_watering_freq.days)).to_i
+    days.positive? ? days : 0
+  end
+
+  def raw_overdue?(today: Time.zone.today)
+    ref = effective_last_watering_date
+    return false unless ref && max_watering_freq.to_i.positive?
+    (ref + max_watering_freq.days) <= today
+  end
+
+  # Shared definition for the catch-up banner and Project#mark_all_plants_up_to_date!:
+  # active, non-snoozed, actively tracked, and late by at least 1 day (plants due today
+  # keep their real reminder).
+  def overdue_for_catch_up?(today: Time.zone.today, session_count: nil)
+    return false if archived? || snoozed? || !actively_tracked?
+    return false if awaiting_first_session_watering?(today: today, session_count: session_count)
+    late_days(today: today) > 0
+  end
+
+  # True while a tracking session has 0 logged waterings AND less than max_watering_freq
+  # days have elapsed since tracking started. Once max_watering_freq has passed with
+  # nothing logged, the plant wakes up as due so the rotation doesn't stall silently.
+  def awaiting_first_session_watering?(today: Time.zone.today, session_count: nil)
+    return false unless tracking? && tracking_started_at.present?
+    return false if session_waterings_count(session_count) > 0
+    return true unless max_watering_freq.to_i.positive?
+
+    (tracking_started_at.to_date + max_watering_freq.days) > today
+  end
+
+  # Clear late status as of `as_of` without inventing a fake Watering record.
+  # If the plant is mid-tracking, restart the tracking session so the unlogged gap
+  # across catch-up cannot corrupt the baseline intervals.
+  def mark_up_to_date!(as_of: Time.zone.today)
+    self.caught_up_on = as_of
+    if tracking?
+      self.tracking_started_at = (as_of == Time.zone.today ? Time.current : as_of.in_time_zone.end_of_day)
+    end
+    recompute_schedule_dates!
+    save!
+  end
+
+  # Idempotent: calling start_tracking! on an already-tracking plant keeps its session progress.
+  def start_tracking!(at: Time.current)
+    return false if tracking?
+
+    self.tracking_state = :tracking
+    self.tracking_started_at = at
+    if effective_last_watering_date.nil? || raw_overdue?(today: at.to_date)
+      self.caught_up_on = at.to_date
+    end
+    recompute_schedule_dates!
+    save!
+  end
+
+  def stop_tracking!
+    update!(
+      tracking_state: baseline_established_at.present? ? :baselined : :untracked,
+      tracking_started_at: nil
+    )
+  end
+
+  # Distinct watering dates logged during the current tracking period.
+  # Floored to beginning_of_minute so quick-water forms (minute precision) logged
+  # immediately after starting tracking are counted.
+  def session_watering_dates
+    return [] unless tracking? && tracking_started_at.present?
+    waterings.where("watered_at >= ?", tracking_started_at.beginning_of_minute)
+             .reorder(:watered_at)
+             .pluck(:watered_at)
+             .map(&:to_date)
+             .uniq
+  end
+
+  def session_waterings_count(preloaded_count = nil)
+    return 0 unless tracking? && tracking_started_at.present?
+    preloaded_count.nil? ? session_watering_dates.size : preloaded_count
+  end
+
+  # Completes a tracking period once enough distinct watering dates are logged,
+  # updating the plant's min/max watering frequency from the session intervals.
+  def evaluate_tracking_progress!
+    return false unless tracking? && tracking_started_at.present?
+
+    dates = session_watering_dates
+    return false if dates.size < baseline_waterings_required
+
+    intervals = dates.each_cons(2).map { |a, b| (b - a).to_i }.select(&:positive?)
+    return false if intervals.empty?
+
+    self.min_watering_freq = intervals.min
+    self.max_watering_freq = intervals.max
+    self.tracking_state = :baselined
+    self.tracking_started_at = nil
+    self.baseline_established_at = Time.current
+    self.caught_up_on = nil
+    recompute_schedule_dates!
+    save!
+    true
+  end
+
   def suggested_watering
     if waterings.count <= 1
       nil
@@ -186,13 +372,27 @@ class Plant < ApplicationRecord
     date_min_watering ? (date_min_watering - Time.zone.now.to_date).to_i : nil
   end
 
-  def time_until_watering_text
-    if date_last_watering && min_watering_freq && max_watering_freq
-      min_watering_days = ((date_last_watering + min_watering_freq.days) - Time.zone.now.to_date).to_i
-      max_watering_days = ((date_last_watering + max_watering_freq.days) - Time.zone.now.to_date).to_i
+  def time_until_watering_text(session_count: nil, ignore_tracking_mode: false)
+    unless ignore_tracking_mode || actively_tracked?
+      return watering_instruction_text || I18n.t("plants.watering_status.unscheduled")
+    end
+
+    if !ignore_tracking_mode && tracking? && tracking_started_at.present?
+      count = session_waterings_count(session_count)
+      if count == 0 && awaiting_first_session_watering?(session_count: count)
+        return I18n.t("plants.tracking.awaiting_first", count: 0, required: baseline_waterings_required)
+      elsif min_watering_freq.nil? || max_watering_freq.nil?
+        return I18n.t("plants.tracking.in_progress", count: count, required: baseline_waterings_required)
+      end
+    end
+
+    ref = effective_last_watering_date
+    if ref && min_watering_freq && max_watering_freq
+      min_watering_days = ((ref + min_watering_freq.days) - Time.zone.now.to_date).to_i
+      max_watering_days = ((ref + max_watering_freq.days) - Time.zone.now.to_date).to_i
       if max_watering_days < 0
-        late_days = max_watering_days * -1
-        I18n.t("plants.watering_status.late", count: late_days, days: late_days)
+        late_days_val = max_watering_days * -1
+        I18n.t("plants.watering_status.late", count: late_days_val, days: late_days_val)
       elsif max_watering_days == 0
         I18n.t("plants.watering_status.today")
       elsif min_watering_days > 0
@@ -205,7 +405,7 @@ class Plant < ApplicationRecord
         I18n.t("plants.watering_status.within", count: max_watering_days, days: max_watering_days)
       end
     else
-      if date_last_watering.nil?
+      if ref.nil?
         I18n.t("plants.watering_status.never_watered", default: "Water this plant to begin tracking")
       else
         I18n.t("plants.watering_status.unscheduled")
@@ -213,16 +413,28 @@ class Plant < ApplicationRecord
     end
   end
 
-  def time_until_watering_short_text
-    if date_last_watering && min_watering_freq && max_watering_freq
-      max_watering_days = ((date_last_watering + max_watering_freq.days) - Time.zone.now.to_date).to_i
+  def time_until_watering_short_text(session_count: nil, ignore_tracking_mode: false)
+    unless ignore_tracking_mode || actively_tracked?
+      return watering_instruction_text || "—"
+    end
+
+    if !ignore_tracking_mode && tracking? && tracking_started_at.present?
+      count = session_waterings_count(session_count)
+      if (count == 0 && awaiting_first_session_watering?(session_count: count)) || min_watering_freq.nil? || max_watering_freq.nil?
+        return I18n.t("plants.tracking.short_progress", count: count, required: baseline_waterings_required)
+      end
+    end
+
+    ref = effective_last_watering_date
+    if ref && min_watering_freq && max_watering_freq
+      max_watering_days = ((ref + max_watering_freq.days) - Time.zone.now.to_date).to_i
       if max_watering_days < 0
-        late_days = max_watering_days * -1
-        I18n.t("plants.watering_status.short_late", count: late_days, days: late_days)
+        late_days_val = max_watering_days * -1
+        I18n.t("plants.watering_status.short_late", count: late_days_val, days: late_days_val)
       elsif max_watering_days == 0
         I18n.t("plants.watering_status.short_today")
       else
-        min_watering_days = ((date_last_watering + min_watering_freq.days) - Time.zone.now.to_date).to_i
+        min_watering_days = ((ref + min_watering_freq.days) - Time.zone.now.to_date).to_i
         if min_watering_days > 0
           if min_watering_freq == max_watering_freq
             I18n.t("plants.watering_status.short_in_days", count: min_watering_days, days: min_watering_days)
@@ -250,9 +462,14 @@ class Plant < ApplicationRecord
     update!(snoozed_until: nil)
   end
 
-  def watering_urgency
-    return :scheduled unless date_last_watering && max_watering_freq
-    max_watering_days = ((date_last_watering + max_watering_freq.days) - Time.zone.now.to_date).to_i
+  def watering_urgency(session_count: nil, ignore_tracking_mode: false)
+    return :scheduled unless ignore_tracking_mode || actively_tracked?
+    if !ignore_tracking_mode && awaiting_first_session_watering?(session_count: session_count)
+      return :scheduled
+    end
+    ref = effective_last_watering_date
+    return :scheduled unless ref && max_watering_freq
+    max_watering_days = ((ref + max_watering_freq.days) - Time.zone.now.to_date).to_i
     max_watering_days <= 0 ? :needs_water : :scheduled
   end
 
@@ -377,17 +594,25 @@ class Plant < ApplicationRecord
   end
 
   def update_watering_dates
-    dates = waterings.map { |w| w.watered_at&.to_date }.compact
+    dates = waterings.reorder(:watered_at).pluck(:watered_at).compact.map(&:to_date)
     self.date_last_watering = dates.last
-    if self.date_last_watering
-      self.date_min_watering = min_watering_freq ? date_last_watering + min_watering_freq : nil
-      self.date_max_watering = max_watering_freq ? date_last_watering + max_watering_freq : nil
-      self.date_sort_watering = min_watering_freq && max_watering_freq ? date_last_watering + (max_watering_freq + min_watering_freq) / 2 : nil
+    if caught_up_on.present? && date_last_watering.present? && date_last_watering >= caught_up_on
+      self.caught_up_on = nil
+    end
+    recompute_schedule_dates!
+    save
+  end
+
+  def recompute_schedule_dates!
+    ref = effective_last_watering_date
+    if ref
+      self.date_min_watering = min_watering_freq ? ref + min_watering_freq : nil
+      self.date_max_watering = max_watering_freq ? ref + max_watering_freq : nil
+      self.date_sort_watering = min_watering_freq && max_watering_freq ? ref + (max_watering_freq + min_watering_freq) / 2 : nil
     else
       self.date_min_watering = nil
       self.date_max_watering = nil
       self.date_sort_watering = nil
     end
-    save
   end
 end

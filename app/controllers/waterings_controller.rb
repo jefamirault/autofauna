@@ -61,7 +61,9 @@ class WateringsController < ApplicationController
         current_user.enable_feature!(:track_waterings)
         enable_features_from_watering_params
         @watering.plant.reload
-        format.turbo_stream
+        format.turbo_stream do
+          load_tracking_bar_state
+        end
         format.html { redirect_to plant_path(@watering.plant), notice: t('waterings.messages.create_success') }
         format.json { render :show, status: :created, location: @watering }
       else

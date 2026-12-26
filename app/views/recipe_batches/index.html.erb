@@ -1,98 +1,75 @@
-<% content_for :title, "Batches" %>
+<% content_for :title, t('shared.index.batches') %>
 
-<%= link_to "➕ New Batch", new_recipe_batch_path, class: 'link' %>
+<div class="resource-index-page" data-controller="index-view" data-index-view-storage-key-value="index-view-recipe-batches">
+  <%= render "shared/index_toolbar",
+      title: t('shared.index.batches'),
+      count: @active_batches.size + @inactive_batches.size,
+      new_path: new_recipe_batch_path,
+      new_label: t('shared.index.new_batch') %>
 
-<% if @active_batches.any? %>
-  <h2>Active</h2>
-  <div class="resource-cards">
-    <% @active_batches.each do |batch| %>
-      <% urgency = batch.replenishment_urgency %>
-      <div class="info-card">
-        <div class="info-card-grid">
-          <div class="info-card-section" style="background: color-mix(in srgb, <%= batch.recipe.hex_color %> 12%, transparent); border-left: 3px solid color-mix(in srgb, <%= batch.recipe.hex_color %> 80%, black);">
-            <div class="info-row">
-              <span class="label">Batch</span>
-              <span class="value"><%= link_to batch.to_s, recipe_batch_path(batch) %></span>
+  <% if @active_batches.any? %>
+    <h2 class="index-section-heading"><%= t('shared.index.active') %> (<%= @active_batches.size %>)</h2>
+    <div class="resource-cards is-grid" data-index-view-target="collection">
+      <% @active_batches.each do |batch| %>
+        <% urgency = batch.replenishment_urgency %>
+        <%= link_to recipe_batch_path(batch), class: "resource-card", style: "--card-accent: #{batch.recipe.hex_color};" do %>
+          <div class="resource-card-body">
+            <div class="resource-card-name">
+              <%= fertilizer_icon(batch.recipe, size: :small) %>
+              <span><%= batch.to_s %></span>
             </div>
-            <div class="info-row">
-              <span class="label">Recipe</span>
-              <span class="value"><%= link_to batch.recipe.name, recipe_path(batch.recipe) %></span>
-            </div>
-            <div class="info-row">
-              <span class="label">TDS</span>
-              <span class="value"><%= batch.tds %> ppm</span>
-            </div>
-            <% if batch.volume.present? %>
-              <div class="info-row">
-                <span class="label">Volume</span>
-                <span class="value"><%= sprintf('%g', batch.volume) %> <%= batch.volume_units %></span>
-              </div>
-            <% end %>
-            <% if batch.remaining_volume.present? %>
-              <div class="info-row">
-                <span class="label">Remaining</span>
-                <span class="value">
-                  <%= sprintf('%g', batch.remaining_volume.round(3)) %> <%= batch.volume_units %>
-                  <% if batch.remaining_percent %>
-                    (<%= batch.remaining_percent %>%)
-                  <% end %>
+            <div class="resource-card-meta">
+              <span><%= batch.recipe.name %></span>
+              <% if batch.tds.present? %>
+                <span class="resource-meta-pill"><%= batch.tds %> ppm</span>
+              <% end %>
+              <% if batch.remaining_volume.present? %>
+                <span class="resource-meta-pill">
+                  <%= sprintf('%g', batch.remaining_volume.round(3)) %> <%= batch.volume_units %><% if batch.remaining_percent %> (<%= batch.remaining_percent %>%)<% end %>
                 </span>
-              </div>
-              <div class="info-row">
-                <span class="label">Runs Out</span>
-                <span class="value">
-                  <% runout = batch.projected_runout %>
-                  <% if runout %>
-                    <span style="<%= urgency == :critical ? 'color: #c62828; font-weight: 600;' : urgency == :soon ? 'color: #e65100;' : '' %>">
-                      ~<%= format_date runout %> (<%= (runout - Date.current).to_i %> days)
-                    </span>
-                  <% else %>
-                    <span style="color: #666;">No recent usage</span>
-                  <% end %>
-                </span>
-              </div>
-            <% end %>
-            <% if batch.mixed_on.present? %>
-              <div class="info-row">
-                <span class="label">Mixed On</span>
-                <span class="value"><%= format_date batch.mixed_on %></span>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      </div>
-    <% end %>
-  </div>
-<% end %>
-
-<% if @inactive_batches.any? %>
-  <h2>Inactive</h2>
-  <div class="resource-cards">
-    <% @inactive_batches.each do |batch| %>
-      <div class="info-card">
-        <div class="info-card-grid">
-          <div class="info-card-section" style="background: color-mix(in srgb, <%= batch.recipe.hex_color %> 12%, transparent); border-left: 3px solid color-mix(in srgb, <%= batch.recipe.hex_color %> 80%, black);">
-            <div class="info-row">
-              <span class="label">Batch</span>
-              <span class="value"><%= link_to batch.to_s, recipe_batch_path(batch) %></span>
+              <% elsif batch.volume.present? %>
+                <span class="resource-meta-pill"><%= sprintf('%g', batch.volume) %> <%= batch.volume_units %></span>
+              <% end %>
+              <% if batch.remaining_volume.present? %>
+                <% runout = batch.projected_runout %>
+                <% if runout %>
+                  <span class="resource-meta-pill resource-meta-pill--<%= urgency %>">
+                    ~<%= format_date runout %> (<%= (runout - Date.current).to_i %>d)
+                  </span>
+                <% end %>
+              <% end %>
+              <% if batch.mixed_on.present? %>
+                <span><%= format_date batch.mixed_on %></span>
+              <% end %>
             </div>
-            <div class="info-row">
-              <span class="label">TDS</span>
-              <span class="value"><%= batch.tds %> ppm</span>
-            </div>
-            <% if batch.mixed_on.present? %>
-              <div class="info-row">
-                <span class="label">Mixed On</span>
-                <span class="value"><%= format_date batch.mixed_on %></span>
-              </div>
-            <% end %>
           </div>
-        </div>
-      </div>
-    <% end %>
-  </div>
-<% end %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
 
-<% if @active_batches.any? || @inactive_batches.any? %>
-  <%= link_to "➕ New Batch", new_recipe_batch_path, class: 'link' %>
-<% end %>
+  <% if @inactive_batches.any? %>
+    <h2 class="index-section-heading"><%= t('shared.index.inactive') %> (<%= @inactive_batches.size %>)</h2>
+    <div class="resource-cards is-grid" data-index-view-target="collection">
+      <% @inactive_batches.each do |batch| %>
+        <%= link_to recipe_batch_path(batch), class: "resource-card is-muted", style: "--card-accent: #{batch.recipe.hex_color};" do %>
+          <div class="resource-card-body">
+            <div class="resource-card-name">
+              <%= fertilizer_icon(batch.recipe, size: :small) %>
+              <span><%= batch.to_s %></span>
+            </div>
+            <div class="resource-card-meta">
+              <span><%= batch.recipe.name %></span>
+              <% if batch.tds.present? %>
+                <span class="resource-meta-pill"><%= batch.tds %> ppm</span>
+              <% end %>
+              <% if batch.mixed_on.present? %>
+                <span><%= format_date batch.mixed_on %></span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

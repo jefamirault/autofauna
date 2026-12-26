@@ -1,0 +1,62 @@
+<%# Standardized index page toolbar modeled after the Plants index:
+    Title/breadcrumb + item count on the left; optional secondary link,
+    Grid/List view switcher, and primary "+ New ..." CTA on the right. %>
+<% count = local_assigns[:count] %>
+<% new_path = local_assigns[:new_path] %>
+<% new_label = local_assigns[:new_label] %>
+<% secondary_link = local_assigns[:secondary_link] %>
+<% show_view_toggle = local_assigns.fetch(:show_view_toggle, true) %>
+<div class="index-toolbar">
+  <div class="index-toolbar-heading">
+    <h1 class="index-toolbar-title">
+      <% if local_assigns[:title_html] %>
+        <%= title_html %>
+      <% else %>
+        <%= title %>
+      <% end %>
+      <% if count.present? %>
+        <span class="index-toolbar-count">(<%= count %>)</span>
+      <% end %>
+    </h1>
+    <% if local_assigns[:subtitle].present? %>
+      <p class="index-toolbar-subtitle"><%= subtitle %></p>
+    <% end %>
+  </div>
+  <div class="index-toolbar-actions">
+    <% if secondary_link.present? %>
+      <%= secondary_link %>
+    <% end %>
+    <% if show_view_toggle %>
+      <div class="layout-seg" role="group" aria-label="<%= t('shared.index.view_mode_label') %>">
+        <button type="button" class="layout-seg-btn active"
+                data-index-view-target="gridBtn"
+                data-action="click->index-view#useGrid"
+                aria-pressed="true"
+                title="<%= t('shared.index.view_grid') %>" aria-label="<%= t('shared.index.view_grid') %>">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="1.5" y="2" width="5.75" height="5" rx="1.1"/>
+            <rect x="8.75" y="2" width="5.75" height="5" rx="1.1"/>
+            <rect x="1.5" y="9" width="5.75" height="5" rx="1.1"/>
+            <rect x="8.75" y="9" width="5.75" height="5" rx="1.1"/>
+          </svg>
+          <span class="layout-seg-label"><%= t('shared.index.view_grid_short') %></span>
+        </button>
+        <button type="button" class="layout-seg-btn"
+                data-index-view-target="listBtn"
+                data-action="click->index-view#useList"
+                aria-pressed="false"
+                title="<%= t('shared.index.view_list') %>" aria-label="<%= t('shared.index.view_list') %>">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="1.5" y="2.2" width="13" height="2.4" rx="0.9"/>
+            <rect x="1.5" y="6.8" width="13" height="2.4" rx="0.9"/>
+            <rect x="1.5" y="11.4" width="13" height="2.4" rx="0.9"/>
+          </svg>
+          <span class="layout-seg-label"><%= t('shared.index.view_list_short') %></span>
+        </button>
+      </div>
+    <% end %>
+    <% if new_path.present? && new_label.present? && (!respond_to?(:can_edit?) || can_edit?) %>
+      <%= link_to "＋ #{new_label}", new_path, class: "index-primary-btn" %>
+    <% end %>
+  </div>
+</div>
