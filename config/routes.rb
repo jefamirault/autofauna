@@ -65,6 +65,8 @@ Rails.application.routes.draw do
   resources :sensors
   resources :zones
   resource :session
+  # One-click sign-in; must never exist in production.
+  post 'dev_login', to: 'dev_sessions#create' if Rails.env.local?
   resources :registrations
   resource :password
   resource :password_reset
