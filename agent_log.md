@@ -33,3 +33,27 @@ Plan (prompt for plant photos the way auto-tracking prompts for baselines):
 Done as planned. A photo tagged with a seed/cutting/transplant/repot milestone restarts that schedule;
 photo prompts are independent of `tracking_mode`. Schema written by hand and checked against the
 migration in the test DB. Migrated in dev; production migrates on deploy (20261226000002).
+
+## 2026-12-07 — Issue #126: backups, scheduled sync, restore to prod (Ops)
+
+Built the `live-data` standard (recipe C, modeled on ncnahub's `backup.sh`). New: `backup.sh`
+(snapshot / `--list` / `--check` / `--sync [--deep]` / `--restore dev|prod`), `backup/` (daily timer
++ service + OnFailure toast, `notify-failure.sh`, `user_storage_paths.sql`, `test.sh`). Removed
+`util/clone_production_db_to_local.sh` and `util/list_user_storage_paths.rb` (folded into
+`--sync`; the per-user upload list is now SQL so no `rails runner` is needed). `pg_dump` streams
+over SSH, so nothing piles up in the server's `db_backups/`. Dev loads are one transaction, save the
+old dev DB to `dev-previous/`, and `--sync` skips (exit 0) when dev's schema is ahead.
+Gotcha found: `pg_restore --list | grep -q` under `pipefail` fails on large dumps (SIGPIPE).
+Verified: `backup/test.sh` (63 checks); the July prod dump loaded into a scratch "prod" DB → backup
+→ `--sync` correctly skipped the real dev DB (dev at 20261025 > 20260730) → `--restore dev --deep`
+with a user email into a scratch dev DB (data identical, 149 uploads) → damaged + restored the
+scratch prod (pre-restore snapshot taken, services called in order); round trip of the real dev DB
+(36 tables, checksums identical). `bin/rails test` green. Nothing was run against production.
+Pending Jef (PR body): first real backup, prod dry run, enable the timer, delete server `db_backups/`,
+confirm the Sidekiq unit name / sudo.
+
+## 2026-12-26 — PR #134: merge main, cover photo history (Claude)
+
+Merged main into `ops/126-backups`. `backup/user_storage_paths.sql` now lists `PlantPhoto` uploads for a
+per-user `--deep` load. It checks for `plant_photos` first, because snapshots taken before that migration
+don't have the table and the query would fail. Tests in `backup/test.sh` cover both cases.
