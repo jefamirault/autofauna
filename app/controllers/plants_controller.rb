@@ -76,6 +76,12 @@ class PlantsController < ApplicationController
     redirect_to plants_path(forward_params), notice: t('plants.tracking.stopped_bulk', count: plants.size)
   end
 
+  # POST /plants/snooze_photo_prompts — "Not now" on the photo prompt: hide every due plant for a week.
+  def snooze_photo_prompts
+    current_project.plants.where(archived: false).includes(:project).select(&:needs_photo?).each(&:snooze_photo_prompt!)
+    redirect_to plants_path(forward_params), notice: t('plants.photos.snoozed')
+  end
+
   # PATCH /plants/update_tracking_settings
   def update_tracking_settings
     if current_project.update(tracking_settings_params)
@@ -193,6 +199,8 @@ class PlantsController < ApplicationController
   def show
     @log_entries = @plant.log_entries.reverse
 
+    @photos = @plant.plant_photos.newest_first.with_attached_picture
+
     # Combine log entries, waterings, and standalone moisture readings into a single timeline
     log_items = @log_entries.map { |entry| { type: :log_entry, date: entry.timestamp, object: entry } }
     watering_items = feature_enabled?(:track_waterings) ? @plant.waterings.map { |watering| { type: :watering, date: watering.watered_at, object: watering } } : []
@@ -216,6 +224,7 @@ class PlantsController < ApplicationController
 
     respond_to do |format|
       if @plant.save
+        @plant.record_main_image_as_photo!
         assign_plant_recipes(@plant)
         assign_plant_groups(@plant)
         format.html { redirect_to plant_url(@plant), notice: t('plants.messages.create_success') }
@@ -232,6 +241,7 @@ class PlantsController < ApplicationController
     respond_to do |format|
       if @plant.update(plant_params)
         purge_custom_image_if_requested(@plant)
+        @plant.record_main_image_as_photo!
         assign_plant_recipes(@plant)
         assign_plant_groups(@plant)
         format.html { redirect_to plant_url(@plant), notice: t('plants.messages.update_success') }
@@ -407,7 +417,7 @@ class PlantsController < ApplicationController
       # NOTE: project_id is intentionally NOT permitted — the plant's project is set
       # from current_project (create) / fixed on the record (update). Permitting it
       # would let a client create or move a plant into another tenant's project.
-      params.require(:plant).permit(:name, :uid, :zone_id, :location_id, :pot, :archived, :min_watering_freq, :max_watering_freq, :manual_watering_frequency, :graphic, :custom_image, :notifications_enabled, :recipe_id)
+      params.require(:plant).permit(:name, :uid, :zone_id, :location_id, :pot, :archived, :min_watering_freq, :max_watering_freq, :manual_watering_frequency, :graphic, :custom_image, :notifications_enabled, :recipe_id, :photo_milestone, :photo_milestone_on)
     end
 
     # Purge the uploaded image when the form asked to remove it and no replacement was uploaded.
@@ -467,7 +477,9 @@ class PlantsController < ApplicationController
         :tracking_mode,
         :tracking_batch_size,
         :baseline_waterings_required,
-        :baseline_refresh_days
+        :baseline_refresh_days,
+        :photo_prompts_enabled,
+        :photo_interval_months
       )
     end
 end

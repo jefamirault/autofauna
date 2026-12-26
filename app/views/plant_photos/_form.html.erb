@@ -1,0 +1,64 @@
+<%= form_with model: photo,
+              url: photo.persisted? ? plant_photo_path(@plant, photo) : plant_photos_path(@plant),
+              data: { controller: "image-upload", turbo: false } do |form| %>
+  <% if photo.errors.any? %>
+    <div class="form-errors">
+      <ul>
+        <% photo.errors.each do |error| %>
+          <li><%= error.full_message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+  <%= hidden_field_tag :return_to, params[:return_to], id: nil if params[:return_to].present? %>
+
+  <% if photo.persisted? %>
+    <% if photo.picture_attached? %>
+      <%= image_tag photo.picture.variant(HasPicture::PICTURE_VARIANT), alt: "", class: "plant-graphic-preview-image" %>
+    <% end %>
+  <% else %>
+    <div class="graphic-upload-container">
+      <%= form.file_field :picture,
+            accept: HasPicture::ACCEPTED_PICTURE_TYPES.join(","),
+            class: "graphic-file-input",
+            aria: { label: t('plants.photos.photo') },
+            data: { image_upload_target: "fileInput", action: "change->image-upload#filePreview" } %>
+      <div class="graphic-upload-buttons">
+        <button type="button" class="graphic-upload-btn"
+                data-image-upload-target="cameraButton"
+                data-action="image-upload#takePhoto">📷 <%= t('plants.photos.take') %></button>
+        <button type="button" class="graphic-upload-btn"
+                data-action="image-upload#chooseFile">📁 <%= t('plants.photos.choose') %></button>
+      </div>
+      <%= image_tag "", alt: "", class: "plant-graphic-preview-image", data: { image_upload_target: "preview" }, style: "display: none;" %>
+      <small><%= t('plants.photos.file_hint') %></small>
+    </div>
+  <% end %>
+
+  <div class="field">
+    <%= form.label :taken_on, t('plants.photos.taken_on') %>
+    <%= form.date_field :taken_on, max: Time.zone.today %>
+  </div>
+
+  <div class="field">
+    <%= form.label :milestone, t('plants.photos.milestone') %>
+    <%= form.select :milestone, photo_milestone_options(PlantPhoto::MILESTONES), include_blank: t('plants.photos.no_milestone') %>
+    <small><%= t('plants.photos.milestone_hint') %></small>
+  </div>
+
+  <div class="field">
+    <%= form.label :notes, t('plants.photos.notes') %>
+    <%= form.text_field :notes %>
+  </div>
+
+  <div class="recipe-checkboxes">
+    <label class="checkbox-label">
+      <%= check_box_tag :use_as_main, "1", photo.new_record? %>
+      <%= t('plants.photos.use_as_main') %>
+    </label>
+  </div>
+
+  <div class="submit">
+    <%= form.submit t('plants.photos.save'), class: 'saveButton' %>
+  </div>
+<% end %>

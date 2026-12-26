@@ -80,6 +80,23 @@ module PlantsHelper
     format("--window-start: %.1f%%; --window-end: %.1f%%; --fill: %.1f%%", window_start, window_end, fill)
   end
 
+  def photo_milestone_options(milestones)
+    milestones.map { |m| [t("plants.photos.milestones.#{m}"), m] }
+  end
+
+  # Why a plant is due for a photo, e.g. "Transplanted · day 14" or "Last photo 190 days ago".
+  def photo_due_text(plant)
+    case plant.photo_due_reason
+    when :milestone
+      days = (Time.zone.today - plant.photo_milestone_on).to_i
+      t('plants.photos.reason_milestone', milestone: t("plants.photos.milestones.#{plant.photo_milestone}"), days: days)
+    when :first
+      t('plants.photos.reason_first')
+    else
+      t('plants.photos.reason_regular', ago: time_ago(plant.date_last_photo))
+    end
+  end
+
   # The fields the plants index query language searches (app/javascript/plant_search.js);
   # location_filter_controller builds one search record per plant from these.
   def search_data_attributes(plant, urgency)
@@ -95,7 +112,8 @@ module PlantsHelper
       snoozed: plant.snoozed?,
       tracking_state: plant.tracking_state,
       actively_tracked: plant.actively_tracked?,
-      needs_baseline: plant.needs_baseline?
+      needs_baseline: plant.needs_baseline?,
+      needs_photo: plant.needs_photo?
     })
   end
 end

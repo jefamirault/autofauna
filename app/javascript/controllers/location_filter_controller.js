@@ -170,7 +170,8 @@ export default class extends Controller {
       status: card.dataset.status,
       snoozed: card.dataset.snoozed === "true",
       trackingState: card.dataset.trackingState || "untracked",
-      needsBaseline: card.dataset.needsBaseline === "true"
+      needsBaseline: card.dataset.needsBaseline === "true",
+      needsPhoto: card.dataset.needsPhoto === "true"
     }))
   }
 

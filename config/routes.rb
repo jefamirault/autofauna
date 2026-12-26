@@ -87,6 +87,7 @@ Rails.application.routes.draw do
     post 'quick_water'
     resources :log_entries
     resources :soil_moisture_readings
+    resources :photos, controller: 'plant_photos', except: [:index, :show]
     collection do
       get :suggest_graphic
       post :bulk_water
@@ -96,6 +97,7 @@ Rails.application.routes.draw do
       post :bulk_mark_up_to_date
       post :bulk_start_tracking
       post :bulk_stop_tracking
+      post :snooze_photo_prompts
       patch :update_tracking_settings
     end
     member do

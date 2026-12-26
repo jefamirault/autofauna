@@ -18,10 +18,11 @@ abort("no user with email #{email.inspect}") if user.nil?
 project_ids = user.projects.select(:id)
 
 # Every attachable model in the app, scoped to this user's projects: Plant gets
-# :custom_image from PlantGraphics, Location and Tank get :picture from HasPicture.
+# :custom_image from PlantGraphics; PlantPhoto (photo history), Location and Tank get :picture from HasPicture.
 # Add new attachable models here or their uploads silently won't sync.
 record_scopes = {
   "Plant" => Plant.where(project_id: project_ids),
+  "PlantPhoto" => PlantPhoto.where(plant_id: Plant.where(project_id: project_ids).select(:id)),
   "Location" => Location.where(project_id: project_ids),
   "Tank" => Tank.where(project_id: project_ids)
 }

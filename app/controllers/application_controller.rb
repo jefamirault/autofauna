@@ -124,6 +124,8 @@ class ApplicationController < ActionController::Base
     else
       []
     end
+    @photo_due_plants = plants.select(&:needs_photo?)
+                              .sort_by { |p| [p.photo_due_reason == :milestone ? 0 : 1, p.photo_due_on, p.uid.to_i] }
     @tracking_bar_loaded = true
   end
 

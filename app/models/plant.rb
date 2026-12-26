@@ -1,5 +1,6 @@
 class Plant < ApplicationRecord
   include PlantGraphics
+  include PhotoSchedule
 
   belongs_to :project
   belongs_to :location, optional: true

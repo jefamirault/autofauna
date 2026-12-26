@@ -38,6 +38,18 @@
     </div>
   </div>
 
+  <div class="tracking-photo-params">
+    <label class="tracking-photo-toggle">
+      <%= f.check_box :photo_prompts_enabled %>
+      <span>📷 <%= t('plants.photos.settings_enabled') %></span>
+    </label>
+    <div class="tracking-param-field">
+      <%= f.label :photo_interval_months, t('plants.photos.settings_interval') %>
+      <%= f.number_field :photo_interval_months, min: 1, max: 24, class: "inline-input" %>
+    </div>
+    <p class="tracking-mode-desc"><%= t('plants.photos.settings_hint') %></p>
+  </div>
+
   <div class="tracking-settings-actions">
     <%= f.submit t('plants.tracking.save_settings'), class: "tracking-save-btn" %>
   </div>

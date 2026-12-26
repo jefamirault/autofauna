@@ -44,6 +44,7 @@ User (has_secure_password, guest?, advanced_mode?, google_uid)
       ├─ Zone
       │   └─ Location (color)
       │       └─ Plant (watering schedule, share tokens)
+      │           ├─ PlantPhoto (taken_on, milestone)
       │           ├─ Watering (watered_at DATETIME, tds, recipe_batch, recipe)
       │           └─ SoilMoistureReading (numeric/categorical, timing enum)
       ├─ Sensor (sensor_type)

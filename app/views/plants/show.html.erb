@@ -17,6 +17,8 @@
 
 <%= render @plant %>
 
+<%= render "photos", plant: @plant, photos: @photos %>
+
 <div class="timeline-header">
   <h3><%= t '.timeline' %></h3>
   <div class="plant-actions">

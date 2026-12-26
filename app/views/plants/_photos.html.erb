@@ -1,0 +1,28 @@
+<%# Photo history strip on the plant page. Locals: plant, photos %>
+<div class="timeline-header">
+  <h3><%= t('plants.photos.title') %></h3>
+  <% if can_edit? %>
+    <div class="plant-actions">
+      <%= link_to "📷 #{t('plants.photos.add')}", new_plant_photo_path(plant), class: 'link' %>
+    </div>
+  <% end %>
+</div>
+<% if can_edit? && plant.needs_photo? %>
+  <p class="plant-photos-due">📷 <%= t('plants.photos.due') %> · <%= photo_due_text(plant) %></p>
+<% end %>
+<% if photos.any? %>
+  <ul class="plant-photos">
+    <% photos.each do |photo| %>
+      <% next unless photo.picture_attached? %>
+      <% caption = [l(photo.taken_on, format: "%Y-%m-%d"), (t("plants.photos.milestones.#{photo.milestone}") if photo.milestone)].compact.join(" · ") %>
+      <li data-controller="image-lightbox"
+          data-image-lightbox-src-value="<%= url_for(photo.picture.variant(resize_to_limit: [1600, 1600])) %>">
+        <%= image_tag photo.picture.variant(PlantPhoto::STRIP_VARIANT), alt: "#{plant.name}, #{caption}", loading: "lazy",
+              role: "button", tabindex: 0, data: { action: "click->image-lightbox#open" } %>
+        <span class="plant-photo-caption"><%= caption %></span>
+        <% if photo.notes.present? %><span class="plant-photo-notes"><%= photo.notes %></span><% end %>
+        <% if can_edit? %><%= link_to t('plants.photos.edit_short'), edit_plant_photo_path(plant, photo), class: 'link', aria: { label: "#{t('plants.photos.edit')}: #{caption}" } %><% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

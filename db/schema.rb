@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_26_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -173,6 +173,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
     t.index ["project_id"], name: "index_plant_groups_on_project_id"
   end
 
+  create_table "plant_photos", force: :cascade do |t|
+    t.bigint "plant_id", null: false
+    t.date "taken_on", null: false
+    t.string "milestone"
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["plant_id", "taken_on"], name: "index_plant_photos_on_plant_id_and_taken_on"
+  end
+
   create_table "plant_recipes", force: :cascade do |t|
     t.bigint "plant_id", null: false
     t.bigint "recipe_id", null: false
@@ -217,6 +227,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
     t.datetime "tracking_started_at"
     t.datetime "baseline_established_at"
     t.date "caught_up_on"
+    t.date "date_last_photo"
+    t.string "photo_milestone"
+    t.date "photo_milestone_on"
+    t.date "photo_snoozed_until"
     t.index ["last_watering_id"], name: "index_plants_on_last_watering_id"
     t.index ["location_id"], name: "index_plants_on_location_id"
     t.index ["project_id", "tracking_state"], name: "index_plants_on_project_id_and_tracking_state"
@@ -238,6 +252,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
     t.integer "tracking_batch_size", default: 5, null: false
     t.integer "baseline_waterings_required", default: 3, null: false
     t.integer "baseline_refresh_days", default: 90, null: false
+    t.boolean "photo_prompts_enabled", default: true, null: false
+    t.integer "photo_interval_months", default: 6, null: false
     t.index ["moisture_measurement_type"], name: "index_projects_on_moisture_measurement_type"
   end
 
@@ -482,6 +498,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_26_000001) do
   add_foreign_key "plant_group_memberships", "plant_groups"
   add_foreign_key "plant_group_memberships", "plants"
   add_foreign_key "plant_groups", "projects"
+  add_foreign_key "plant_photos", "plants"
   add_foreign_key "plant_recipes", "plants"
   add_foreign_key "plant_recipes", "recipes"
   add_foreign_key "plants", "locations"

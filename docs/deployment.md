@@ -107,7 +107,7 @@ location, so it works from any checkout path.
   script runs `util/list_user_storage_paths.rb` against the restored local DB to compute Disk paths
   (`key[0..1]/key[2..3]/key`) and passes them to `rsync --files-from`. Unset → full sync.
   - It covers **every attachable model** scoped to the user's projects — `Plant#custom_image`
-    (PlantGraphics) and `Location#picture` / `Tank#picture` (HasPicture) — **plus tracked variants**.
+    (PlantGraphics), `PlantPhoto#picture` and `Location#picture` / `Tank#picture` (HasPicture) — **plus tracked variants**.
     A new attachable model must be added to `record_scopes` in that script or its uploads will
     silently never sync.
   - Scoping is `user.projects` (`owner_id`), so records in projects you only *collaborate* on are

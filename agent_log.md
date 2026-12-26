@@ -18,3 +18,18 @@ Plan for `plants-ui-revamp-and-auto-tracking`:
 ## 2026-12-26 — PR #153 review round 1 fixes (Gemini)
 
 Addressed all 16 items from Claude's review of `637b2ec`: catch-up resets active tracking sessions; `start_tracking!` is idempotent; `mark_all_plants_up_to_date!` matches banner (`overdue_for_catch_up?`, excludes due-today and snoozed); sitter schedule/shared page respect `effective_last_watering_date` and ignore owner tracking mode; `plants_needing_water` converts `tracking_started_at` to `Time.zone` before casting to date and wakes stalled 0-watering sessions after `max_watering_freq`; `.length` on grouped Locations/PlantGroups counts; wrapping/short status in Cards & List; Ctrl/Cmd-click opens links in Gallery; Turbo Stream refreshes `#plants-tracking-bar`; `enum :tracking_mode, validate: true`; near-week rounding for >= 12-day baseline ranges; fixed label flex specificity, `!` badge circle, expanded Gallery 2-col span, and removed unused `layout_*` locale keys. 526 runs, 0 failures.
+
+## 2026-12-26 — Photo prompts & photo history (Claude)
+
+Plan (prompt for plant photos the way auto-tracking prompts for baselines):
+1. `plant_photos` (dated history, optional milestone + notes, `HasPicture`). Before this a new upload
+   replaced and purged the old one. Existing `custom_image`s are backfilled as first photos, sharing the blob.
+2. Schedule: every `projects.photo_interval_months` (default 6), plus denser checkpoints after a
+   milestone (seed, cutting, transplant, repot). `photo_prompts_enabled` turns prompts off per project.
+3. UI: prompt in the index tracking bar ("Not now" = 1 week), `is:needs_photo` search flag, Photos strip on
+   plant show, add/edit photo form, milestone field on the plant form, settings beside tracking options.
+4. en/es, tests, docs, and `PlantPhoto` in the storage sync script. No email/push for photo prompts.
+
+Done as planned. A photo tagged with a seed/cutting/transplant/repot milestone restarts that schedule;
+photo prompts are independent of `tracking_mode`. Schema written by hand and checked against the
+migration in the test DB. Migrated in dev; production migrates on deploy (20261226000002).

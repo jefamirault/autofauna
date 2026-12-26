@@ -35,6 +35,9 @@ class Project < ApplicationRecord
   validates :baseline_refresh_days,
             numericality: { only_integer: true, greater_than_or_equal_to: 14, less_than_or_equal_to: 365 }
 
+  validates :photo_interval_months,
+            numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 24 }
+
   def active_tracking_plants
     plants.where(archived: false, tracking_state: :tracking)
   end

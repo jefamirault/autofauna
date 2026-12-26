@@ -141,6 +141,24 @@ Projects choose a `tracking_mode` (`track_all`, `baseline_rotation`, `manual_sel
   Recipe Batches, Sensors, Sensor Types, and Zones share `shared/_index_toolbar.html.erb`,
   `index_view_controller.js` (Grid/List toggle), and `.resource-cards.is-grid` / `.is-list`.
 
+## Photo prompts & photo history
+
+Each plant keeps dated `PlantPhoto`s (`plant_photos`, optional `milestone` + notes, `HasPicture`);
+`Plant#custom_image` is still the image shown on cards, usually sharing a blob with one of them.
+Schedule logic lives in `app/models/concerns/photo_schedule.rb`.
+
+- **When a plant is due:** never photographed, `projects.photo_interval_months` (default 6) since
+  `date_last_photo`, or a missed checkpoint in `MILESTONE_CHECKPOINTS` (seed, cutting, transplant,
+  repot: weekly at first, then sparser). One photo clears every checkpoint already passed; one taken
+  up to 3 days early counts. A photo tagged with one of those milestones restarts the schedule.
+- **Prompt:** `plants/_photo_prompt` inside the tracking bar (editors only, first 6 plants), backed by
+  `@photo_due_plants` in `load_tracking_bar_state`; search flag `is:needs_photo`. "Not now" sets
+  `photo_snoozed_until` a week out. Independent of `tracking_mode`; `photo_prompts_enabled` turns it off.
+  Photo prompts are not sent by email or push.
+- **Replacing the main image must not lose history:** change it with `Plant#use_photo_as_main!`, which
+  first records the current upload. Delete photos with `Plant#remove_photo!`, which also fixes the
+  displayed image.
+
 ### Quick water
 Water button is a `button_to` (POST) creating a watering inline via Turbo Stream. Card updates
 to "Watered!" + edit link (full-column `link_to`). Uses `aria-busy` CSS for optimistic feedback.
