@@ -1,8 +1,8 @@
 <div class="settings-card auth-card">
   <h1><%= t 'welcome' %></h1>
 
-  <% if Rails.env.local? && request.local? %>
-    <%= button_to 'Dev login', dev_login_path, class: 'saveButton', form: { data: { turbo: false } } %>
+  <% if dev_login_available? %>
+    <%= button_to 'Dev login', dev_login_path, class: 'saveButton', form: { class: 'dev-login', data: { turbo: false } } %>
   <% end %>
 
   <%= form_with model: @user || User.new, url: session_path do |form| %>

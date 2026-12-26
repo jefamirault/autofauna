@@ -4,6 +4,8 @@ class DevSessionsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @original_email = ENV["DEV_LOGIN_EMAIL"]
     ENV.delete("DEV_LOGIN_EMAIL")
+    host! "localhost"
+    @by_id = User.order(:id).to_a
   end
 
   teardown { ENV["DEV_LOGIN_EMAIL"] = @original_email }
@@ -21,9 +23,30 @@ class DevSessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "prefers an admin when no email is set" do
-    users(:two).update_columns(admin: true)
+    @by_id.last.update_columns(admin: true)
     post dev_login_url
-    assert_signed_in_as users(:two)
+    assert_signed_in_as @by_id.last
+  end
+
+  test "falls back to the oldest user, skipping guests and disabled accounts" do
+    @by_id.first.update_columns(guest: true)
+    @by_id.second.update_columns(login_enabled: false)
+    post dev_login_url
+    assert_signed_in_as @by_id.third
+  end
+
+  test "skips a disabled admin" do
+    @by_id.last.update_columns(admin: true, login_enabled: false)
+    post dev_login_url
+    assert_signed_in_as @by_id.first
+  end
+
+  test "a disabled DEV_LOGIN_EMAIL account signs nobody in" do
+    users(:two).update_columns(login_enabled: false)
+    ENV["DEV_LOGIN_EMAIL"] = users(:two).email
+    post dev_login_url
+    assert_redirected_to new_session_url
+    assert_signed_in_as nil
   end
 
   test "an unknown DEV_LOGIN_EMAIL signs nobody in" do
@@ -33,13 +56,35 @@ class DevSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_signed_in_as nil
   end
 
-  test "refuses requests from another machine" do
-    post dev_login_url, env: { "REMOTE_ADDR" => "203.0.113.5" }
-    assert_response :not_found
-    assert_signed_in_as nil
+  test "refuses a direct request from another machine" do
+    assert_refused env: { "REMOTE_ADDR" => "203.0.113.5" }
+  end
+
+  test "refuses a tunnelled request" do
+    assert_refused env: { "HTTP_X_FORWARDED_FOR" => "203.0.113.5" }
+  end
+
+  test "refuses a forwarded request that claims to be local" do
+    assert_refused env: { "HTTP_X_FORWARDED_FOR" => "127.0.0.1" }
+  end
+
+  test "refuses a non-localhost host even without a forwarding header" do
+    host! "tunnel.example.com"
+    assert_refused
   end
 
   private
+
+  # The login page hides the button and a direct POST is a 404.
+  def assert_refused(**options)
+    get new_session_url, **options
+    assert_response :success
+    assert_select "form[action=?]", dev_login_path, count: 0
+
+    post dev_login_url, **options
+    assert_response :not_found
+    assert_signed_in_as nil
+  end
 
   def assert_signed_in_as(user)
     jar = ActionDispatch::Cookies::CookieJar.build(@request, cookies.to_hash)

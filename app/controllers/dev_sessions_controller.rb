@@ -1,11 +1,11 @@
 # One-click sign-in for local development: no email or password.
 #
 # Never reachable in production. The route is only drawn in development and test
-# (config/routes.rb), and `ensure_local` refuses anything else, including requests
-# that reach a dev server from another machine.
+# (config/routes.rb), and `dev_login_available?` (ApplicationController) limits it to
+# a browser on this machine using a localhost address.
 class DevSessionsController < ApplicationController
   skip_before_action :require_onboarding
-  before_action :ensure_local
+  before_action :ensure_dev_login_available
 
   def create
     user = dev_user
@@ -18,14 +18,14 @@ class DevSessionsController < ApplicationController
 
   private
 
-  def ensure_local
-    head :not_found unless Rails.env.local? && request.local?
+  def ensure_dev_login_available
+    head :not_found unless dev_login_available?
   end
 
   # DEV_LOGIN_EMAIL picks the account. Without it: the oldest admin, else the oldest
-  # non-guest user.
+  # non-guest user. Disabled accounts are refused, as in the normal login.
   def dev_user
-    users = User.where(guest: false)
+    users = User.where(guest: false, login_enabled: true)
     email = ENV["DEV_LOGIN_EMAIL"].presence
     return users.find_by(email: email) if email
 
@@ -34,9 +34,9 @@ class DevSessionsController < ApplicationController
 
   def dev_user_missing_message
     if ENV["DEV_LOGIN_EMAIL"].present?
-      "No user matches DEV_LOGIN_EMAIL."
+      "No enabled user matches DEV_LOGIN_EMAIL."
     else
-      "No users in this database yet. Sign up once first."
+      "No enabled users in this database. Sign up first."
     end
   end
 end
