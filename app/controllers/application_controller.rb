@@ -20,11 +20,16 @@ class ApplicationController < ActionController::Base
   end
 
   def switch_locale(&action)
-    locale = params[:locale] || cookies[:locale] || I18n.default_locale
-    if params[:locale]
-      cookies[:locale] = { value: locale, expires: 6.months }
-    end
+    requested = supported_locale(params[:locale])
+    cookies[:locale] = { value: requested, expires: 6.months } if requested
+    locale = requested || supported_locale(cookies[:locale]) || I18n.default_locale
     I18n.with_locale(locale, &action)
+  end
+
+  # nil for anything we have no translations for: I18n.with_locale raises on those,
+  # and both the param and the cookie are whatever the client sends.
+  def supported_locale(value)
+    I18n.available_locales.map(&:to_s).find { |locale| locale == value }
   end
 
   def current_locale

@@ -70,3 +70,9 @@ variables match on every shared key. Now no en-only keys. Left alone: es-only `p
 ## 2026-12-26 — Merge PR #131 (Spanish keys) (Claude)
 
 Kept both sides of the `es.yml` conflict, minus the `layout_*` keys that #153 removed as unused.
+
+## 2026-12-27 — Unknown `?locale=` no longer returns a 500 (Claude)
+
+Bots sending junk in `?locale=` raised `I18n::InvalidLocale` in `switch_locale`. An unsupported value
+in the param or the `locale` cookie is now ignored (remembered language, else the default) and never
+saved to the cookie. Tests in `test/controllers/locale_switching_test.rb`.
